@@ -43,7 +43,8 @@ export default {
       const N = team.length, layers = N === 2 ? 3 : N <= 4 ? 2 : 1, codes = makeCodes(r, N * layers, level);
       const used = new Set();
       for (let l = 0; l < layers; l++) {
-        let help; do { help = r.shuffle([...team]); } while (help.some((h, i) => h === team[i])); // nobody holds their own rule
+        // One random circle: A is helped by B, B by C, and so on. So never your own rule, and never a pair helping only each other.
+        const circle = r.shuffle([...team]), help = team.map((id) => circle[(circle.indexOf(id) + 1) % N]);
         team.forEach((owner, i) => {
           let id = draw(), tries = 0; const skipped = [];
           while (used.has(id) && used.size < puzzles.size && tries++ < 40) { skipped.push(id); id = draw(); }

@@ -1,6 +1,6 @@
 # Spelavond
 
-A small server for party games where everyone plays on their own phone. First game: **De Bom**, 2 to 15 players, 16 puzzles.
+A small server for party games where everyone plays on their own phone. First game: **De Bom**, 2 to 15 players, 15 puzzles.
 It uses plain Node, with nothing to install or build.
 
 ## Install on unRAID
@@ -23,7 +23,7 @@ The server looks at GitHub every minute. A push to `main` is tested by GitHub; w
 `stable` branch and your server installs it within a minute or so. It first tries the new version on the side, waits until no
 game is going on, and goes back to the installed one if it breaks. Players stay in the lobby. The version is at the bottom of the lobby.
 
-- While this repository is private, the container needs a GitHub token: add `-e GITHUB_TOKEN=...` (fine-grained, this repository only, Contents: read-only).
+- If you ever make this repository private, the container needs a GitHub token: add `-e GITHUB_TOKEN=...` (fine-grained, this repository only, Contents: read-only).
 - To stop updates, add `-e UPDATE_FROM=`.
 - `media/` and `data/` on your server are never touched by an update. Files in your own `media/` win over those from GitHub.
 
