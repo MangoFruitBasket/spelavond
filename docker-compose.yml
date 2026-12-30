@@ -1,0 +1,14 @@
+services:
+  spelavond:
+    image: node:22-alpine
+    container_name: spelavond
+    working_dir: /app
+    command: node start.js
+    volumes:
+      - /mnt/user/appdata/spelavond:/app
+    ports:
+      - "2027:2027"
+    environment:
+      TZ: Europe/Amsterdam
+    init: true
+    restart: unless-stopped

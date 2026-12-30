@@ -1,0 +1,45 @@
+// Plays complete games with robots over the real network API.   node test/run.js
+import { spawn } from 'node:child_process';
+import { run, answer } from './puzzles.js';
+if (!run()) process.exit(1);
+const PORT = 20270, B = `http://127.0.0.1:${PORT}`, srv = spawn(process.execPath, ['server.js'], { cwd: new URL('..', import.meta.url).pathname, env: { ...process.env, PORT, DATA_DIR: '' }, stdio: ['ignore', 'ignore', 'inherit'] });
+const nap = (ms) => new Promise((r) => setTimeout(r, ms)), post = (p, d) => fetch(B + p, { method: 'POST', body: JSON.stringify(d) }).then((r) => r.json());
+for (let i = 0; i < 50; i++) { try { await fetch(B); break; } catch { await nap(100); } }
+class Bot {
+  constructor(n) { this.name = n; }
+  async join() { this.token = (await post('/api/join', { name: this.name })).token; this.ac = new AbortController(); const r = await fetch(`${B}/api/events?token=${this.token}`, { signal: this.ac.signal }); (async () => { let b = ''; const d = new TextDecoder(); try { for await (const c of r.body) { b += d.decode(c, { stream: true }); let i; while ((i = b.indexOf('\n\n')) >= 0) { const m = b.slice(0, i); b = b.slice(i + 2); if (m.startsWith('data: ')) this.v = JSON.parse(m.slice(6)); } } } catch {} })(); await nap(20); return this; }
+  act(type, d = {}) { return post('/api/act', { token: this.token, type, ...d }); }
+  g(data) { return this.act('game', { data }); }
+  quit() { this.ac.abort(); }
+}
+const until = async (f, t = 9000, w = '') => { const s = Date.now(); while (!f()) { if (Date.now() - s > t) throw Error('timeout ' + w); await nap(15); } };
+const ok = (c, m) => { if (!c) throw Error('FAILED: ' + m); };
+async function solveAll(bots, limit = 99) {
+  for (let k = 0; k < limit; k++) {
+    const live = bots.filter((b) => b.v.game?.piece); if (!live.length || live[0].v.game.phase !== 'play') return;
+    for (const b of live) { const p = b.v.game.piece, h = bots.find((x) => x.v.game?.clue?.key === p.key); if (!h) continue; ok(h !== b, 'player holds own rule'); const r = await b.g({ do: 'answer', key: p.key, value: answer(p.id, p.data, h.v.game.clue.data) }); ok(r.good, `answer refused: ${p.id} ${JSON.stringify(r)}`); await nap(5); }
+    await nap(20);
+  }
+}
+let code = 0;
+try {
+  for (const n of [2, 3, 4, 5, 8, 11, 15]) {
+    const bots = []; for (let i = 0; i < n; i++) bots.push(await new Bot('Robot ' + (i + 1)).join());
+    const H = bots[0]; ok(H.v.me.host, 'first is host'); if (n === 15) ok((await post('/api/join', { name: 'Te veel' })).error, 'max 15');
+    ok((await bots[1].act('pick', { game: 'vault' })) && H.v.picked === null, 'only host picks');
+    await H.act('pick', { game: 'vault' }); await H.act('set', { id: 'rounds', value: 3 }); await H.act('start');
+    for (let round = 1; round <= 3; round++) {
+      await until(() => bots.every((b) => b.v.game?.phase === 'play' && b.v.game.round === round && b.v.game.piece), 9000, `play ${n}/${round}`);
+      ok(!JSON.stringify(H.v.game).includes('answer'), 'answer leaked'); ok(new Set(bots.map((b) => b.v.game.piece.code.light + b.v.game.piece.code.sign)).size === n, 'code names unique'); ok(new Set(bots.map((b) => b.v.game.piece.id)).size === n, 'puzzles unique');
+      if (round === 2) { const m = H.v.game.maxM; for (let i = 0; i < m; i++) { const b = bots[i % n]; if (i >= n) await nap(3050); const r = await b.g({ do: 'answer', key: b.v.game.piece.key, value: 'fout' }); ok(r.good === false, 'wrong counted'); if (i === 0) ok((await b.g({ do: 'answer', key: b.v.game.piece.key, value: 'fout' })).wait, 'locked'); await nap(5); } await until(() => H.v.game.phase === 'fail', 3000, 'fail'); await H.g({ do: 'retry' }); await until(() => H.v.game.phase === 'play' && H.v.game.mistakes === 0, 9000, 'retry'); await nap(50); }
+      if (round === 3 && n >= 5) { const x = bots.pop(); x.quit(); await nap(80); const g = H.v.players.find((p) => p.name === x.name); ok(!g.on, 'seen as offline'); await H.act('kick', { id: g.id }); await nap(50); n >= 5 && ok(H.v.game.done >= 1, 'pieces of missing player are released'); }
+      await solveAll(bots); await until(() => bots.every((b) => b.v.game.phase === 'unlock'), 3000, `unlock ${n}/${round}`);
+      for (const b of bots.slice(1)) await b.g({ do: 'hold', on: true }); await nap(1800); ok(H.v.game.phase === 'unlock', 'opens only when everyone holds'); await H.g({ do: 'hold', on: true }); await until(() => bots.every((b) => b.v.game.phase === 'open'), 3000, 'open'); await H.g({ do: 'next' });
+    }
+    await until(() => H.v.game.phase === 'end', 2000, 'end'); ok(H.v.game.wins === 3 && H.v.game.awards.length, 'result'); await H.act('stop'); await nap(30); ok(H.v.stage === 'lobby', 'lobby');
+    for (const b of bots) { await b.act('leave'); b.quit(); } console.log(`Full game ok with ${n} players`); await nap(50);
+  }
+  for (const p of ['/../server.js', '/media/../server.js', '/games/..%2f..%2fpackage.json', '/%2e%2e/server.js']) ok((await fetch(B + p)).status === 404, 'path ' + p);
+  console.log('All good');
+} catch (e) { console.error(e); code = 1; }
+srv.kill(); process.exit(code);

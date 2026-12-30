@@ -1,0 +1,83 @@
+import qrcode from '/lib/qrcode.mjs';
+const app = document.getElementById('app'), $ = (s, r = app) => r.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+// ?speler=2 gives an extra player in the same browser, handy for testing
+const slot = new URLSearchParams(location.search).get('speler') || '', KEY = 'spelavond' + slot;
+let mem = {}; try { mem = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+const save = (o) => { mem = { ...mem, ...o }; try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch {} };
+let view = null, es = null, last = 0, shown = '', client = null, clientId = '', rejoined = false;
+
+export function toast(text, kind = '') { const t = document.getElementById('toast'); t.textContent = text; t.className = `on ${kind}`; clearTimeout(toast.t); toast.t = setTimeout(() => { t.className = kind; }, 2200); }
+async function post(url, data) {
+  try { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); return await r.json(); }
+  catch { toast('Geen verbinding, probeer het nog eens', 'bad'); return { error: true }; }
+}
+async function act(type, data = {}) { const o = await post('/api/act', { token: mem.token, type, ...data }); if (o.gone) gone(); else if (typeof o.error === 'string') toast(o.error, 'bad'); return o; }
+
+function connect() {
+  es?.close(); last = Date.now();
+  es = new EventSource('/api/events?token=' + encodeURIComponent(mem.token));
+  es.addEventListener('hi', () => { last = Date.now(); });
+  es.onmessage = (e) => { last = Date.now(); document.getElementById('offline').hidden = true; const v = JSON.parse(e.data); if (v.gone) return gone(); rejoined = false; view = v; view.at = performance.now(); render(); };
+  es.onerror = () => { document.getElementById('offline').hidden = false; };
+}
+// Phones freeze pages in the background: check the line when they come back.
+const check = () => { if (es && document.visibilityState === 'visible' && Date.now() - last > 12000) connect(); };
+setInterval(check, 3000); document.addEventListener('visibilitychange', () => { if (es && document.visibilityState === 'visible') connect(); });
+async function gone() {
+  es?.close(); es = null; view = null; client?.leave?.(); clientId = ''; client = null;
+  const was = mem.token; save({ token: null });
+  // Server restarted: slip back in under the same name. Removed by the host twice in a row: ask.
+  if (was && mem.name && !rejoined) { rejoined = true; const o = await post('/api/join', { name: mem.name }); if (o.token) { save({ token: o.token }); return connect(); } }
+  shown = ''; joinScreen();
+}
+
+function screen(id, html) { if (shown === id) return false; shown = id; document.documentElement.removeAttribute('style'); app.innerHTML = html; scrollTo(0, 0); return true; }
+function joinScreen() {
+  screen('join', `<main class="screen"><div class="grow"></div><h1>Spelavond</h1><p class="softt">Vul je naam in en doe mee.</p><form class="set"><label for="nm">Jouw naam</label><input id="nm" class="field" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="go" value="${esc(mem.name || '')}"><button class="b1">Meedoen</button></form><div class="grow"></div><div class="grow"></div></main>`);
+  $('form').onsubmit = async (e) => { e.preventDefault(); const name = $('#nm').value.trim(); if (!name) return toast('Vul eerst je naam in', 'bad'); const o = await post('/api/join', { name }); if (o.token) { save({ token: o.token, name }); connect(); } else if (typeof o.error === 'string') toast(o.error, 'bad'); };
+}
+const qr = () => { const q = qrcode(0, 'M'); q.addData(location.origin + '/'); q.make(); return q.createSvgTag({ scalable: true, margin: 0 }); };
+const people = () => view.players.map((p) => `<li class="${p.on ? '' : 'off'}">${esc(p.name)}${p.host ? ' <small>spelleider</small>' : ''}${view.me.host && p.id !== view.me.id ? `<button data-kick="${p.id}" aria-label="${esc(p.name)} verwijderen"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 5L19 19M19 5L5 19"/></svg></button>` : ''}</li>`).join('');
+const bindPeople = (root) => root.querySelectorAll('[data-kick]').forEach((b) => { b.onclick = () => { const p = view.players.find((x) => x.id === +b.dataset.kick); if (p && confirm(`${p.name} verwijderen?`)) act('kick', { id: p.id }); }; });
+
+function lobby() {
+  const me = view.me, g = view.games.find((x) => x.id === view.picked), host = view.players.find((p) => p.host);
+  if (me.host && g) return setup(g);
+  if (screen('lobby' + me.host, `<main class="screen"><h1>${me.host ? 'Kies een spel' : `Hoi ${esc(me.name)}!`}</h1><div class="games"></div><h2 class="cnt"></h2><ul class="people"></ul><p class="softt">Meedoen? Scan de code of ga naar <b class="url"></b></p><div class="qr">${qr()}</div><div class="grow"></div><button class="link nm">Mijn naam wijzigen</button><p class="softt" style="text-align:center;font-size:14px">${view.version ? `Versie ${esc(view.version)}` : ''}</p></main>`)) {
+    $('.url').textContent = location.host;
+    $('.nm').onclick = async () => { const n = prompt('Jouw naam', view.me.name)?.trim(); if (n) { await act('rename', { name: n }); save({ name: n }); } };
+  }
+  $('.games').innerHTML = me.host
+    ? `<div class="set">${view.games.map((x) => `<button class="card" data-g="${x.id}" style="background:${x.color}"><h2>${esc(x.name)}</h2><p>${esc(x.desc)}</p></button>`).join('')}<div class="card ghost"><h2>Binnenkort meer</h2><p>Hier komen nieuwe spellen.</p></div></div>`
+    : `<p>${view.hostOnline ? `${esc(host?.name || '')} kiest ${g ? 'de instellingen van' : 'een spel'}${g ? ` <b>${esc(g.name)}</b>` : ''}. Even wachten…` : 'De spelleider is weg.'}</p>${view.hostOnline ? '' : '<button class="b1 take" style="margin-top:12px">Word spelleider</button>'}`;
+  $('.games').querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => act('pick', { game: b.dataset.g }); });
+  $('.take')?.addEventListener('click', () => act('takeover'));
+  $('.cnt').textContent = `${view.players.length} ${view.players.length === 1 ? 'speler' : 'spelers'}`;
+  $('.people').innerHTML = people(); bindPeople(app);
+}
+function setup(g) {
+  if (screen('setup' + g.id, `<main class="screen"><h1>${esc(g.name)}</h1><div class="sets set" style="gap:18px"></div><h2 class="cnt"></h2><ul class="people"></ul><div class="grow"></div><button class="b1 go">Start</button><button class="link back">Ander spel kiezen</button></main>`)) { $('.go').onclick = () => act('start'); $('.back').onclick = () => act('pick', { game: null }); }
+  $('.sets').innerHTML = g.settings.map((s) => `<div class="set"><span>${esc(s.label)}</span>${s.type === 'number' ? `<div class="numb"><button class="b2" data-s="${s.id}" data-n="${view.settings[s.id] - 1}" aria-label="Minder">−</button><b>${view.settings[s.id]}</b><button class="b2" data-s="${s.id}" data-n="${view.settings[s.id] + 1}" aria-label="Meer">+</button></div>` : `<div class="seg">${s.options.map((o) => `<button data-s="${s.id}" data-v="${o.v}" class="${view.settings[s.id] === o.v ? 'on' : ''}" aria-pressed="${view.settings[s.id] === o.v}">${esc(o.label)}</button>`).join('')}</div>`}</div>`).join('');
+  $('.sets').querySelectorAll('[data-s]').forEach((b) => { b.onclick = () => act('set', { id: b.dataset.s, value: b.dataset.v ?? +b.dataset.n }); });
+  const n = view.players.filter((p) => p.on).length;
+  $('.cnt').textContent = `${n} ${n === 1 ? 'speler' : 'spelers'}`; $('.people').innerHTML = people(); bindPeople(app);
+  $('.go').disabled = n < g.min; $('.go').textContent = n < g.min ? `Nog ${g.min - n} speler${g.min - n > 1 ? 's' : ''} nodig` : 'Start';
+}
+async function render() {
+  if (view.stage !== 'game') { if (clientId) { client?.leave?.(); client = null; clientId = ''; shown = ''; } document.querySelector('dialog')?.remove(); return lobby(); }
+  if (clientId !== view.picked) { clientId = view.picked; client = null; shown = 'game'; app.innerHTML = ''; const id = clientId, m = await import(`/games/${id}/client.js`); if (clientId !== id || !view) return; client = m.start(app, api); }
+  client?.update(view.game, view);
+}
+const api = { send: (data) => act('game', { data }), toast, act, esc, hostMenu, people: () => view.players };
+// The host can remove people whose phone died, or stop the game
+function hostMenu(extra = []) {
+  document.querySelector('dialog')?.remove();
+  const d = document.createElement('dialog'), off = view.players.filter((p) => !p.on);
+  d.innerHTML = `<div class="in"><h2>Spelleider</h2>${off.length ? `<p>Geen verbinding met:</p><ul class="people">${off.map((p) => `<li>${esc(p.name)}</li>`).join('')}</ul>${off.map((p) => `<button class="b2 txt" data-k="${p.id}">Speel verder zonder ${esc(p.name)}</button>`).join('')}` : '<p class="softt">Iedereen is verbonden.</p>'}${extra.map((x, i) => `<button class="b2 txt" data-x="${i}">${esc(x[0])}</button>`).join('')}<button class="b2 txt stop">Spel stoppen</button><button class="b1 close">Verder spelen</button></div>`;
+  document.body.append(d); d.showModal(); const close = () => { d.close(); d.remove(); };
+  d.querySelectorAll('[data-k]').forEach((b) => { b.onclick = () => { act('kick', { id: +b.dataset.k }); close(); }; });
+  d.querySelectorAll('[data-x]').forEach((b) => { b.onclick = () => { extra[+b.dataset.x][1](); close(); }; });
+  d.querySelector('.stop').onclick = () => { if (confirm('Spel stoppen voor iedereen?')) { act('stop'); close(); } }; d.querySelector('.close').onclick = close;
+}
+if (mem.token) connect(); else joinScreen();
