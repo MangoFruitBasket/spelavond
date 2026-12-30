@@ -37,7 +37,7 @@ export function clueBox(code, c) {
   const box = el(`<section class="clue ${c.side ? 'side' : ''}"><div class="ch">${badge(LIGHTS[code.light], code.sign, 48)}<div><b class="t">Help ${codeName(code)}</b><p>${c.ask}</p></div></div>${c.side || ''}${c.html || ''}</section>`);
   c.bind?.(box); return box;
 }
-const who = (code, again) => `<div class="who">${badge(LIGHTS[code.light], code.sign, 42)}<div><span>Jouw onderdeel${again ? `, daarna nog ${again}` : ''}</span><b>${Cap(codeName(code))}</b></div></div>`;
+export const who = (code, again) => `<div class="who">${badge(LIGHTS[code.light], code.sign, 42)}<div><span>Jouw onderdeel${again ? `, daarna nog ${again}` : ''}</span><b>${Cap(codeName(code))}</b></div></div>`;
 // Short screen? Shrink the puzzle a little so the clue stays in sight.
 export function fit(root) {
   const p = root.querySelector('.piece'); if (!p) return;

@@ -5,7 +5,7 @@
 <script type="module">
 // Try every puzzle alone: the piece on top, the rule of another player below it.
 import { rng, makeCodes } from '/games/bom/logic.js';
-import { theme, clueBox, buzz, fit } from '/games/bom/client.js';
+import { theme, clueBox, buzz, fit, who } from '/games/bom/client.js';
 import { tone, wakeAudio } from '/games/bom/kit.js';
 const app = document.getElementById('app'), r = rng(), q = new URLSearchParams(location.search);
 const toast = (t, k = '') => { const e = document.getElementById('toast'); e.textContent = t; e.className = 'on ' + k; clearTimeout(toast.t); toast.t = setTimeout(() => { e.className = k; }, 1800); };
@@ -13,7 +13,7 @@ const list = await (await fetch('/api/puzzles?game=bom')).json(); let stop = nul
 function menu() { stop?.(); stop = null; theme(null); app.innerHTML = `<main class="screen"><h1>Oefenen</h1><p class="softt">Probeer een puzzel. Onderaan staat de regel die normaal bij een ander zit.</p><div class="seg">${['Makkelijk', 'Normaal', 'Moeilijk'].map((l, i) => `<button data-l="${i + 1}" class="${level === i + 1 ? 'on' : ''}">${l}</button>`).join('')}</div><div class="row" style="grid-template-columns:1fr 1fr">${list.map((p) => `<button class="b2 txt" data-p="${p.id}">${p.title}</button>`).join('')}</div><a class="link" style="text-align:center" href="/">Naar het spel</a></main>`; app.querySelectorAll('[data-l]').forEach((b) => { b.onclick = () => { level = +b.dataset.l; menu(); }; }); app.querySelectorAll('[data-p]').forEach((b) => { b.onclick = () => play(b.dataset.p); }); }
 async function play(id) {
   stop?.(); const z = (await import(`/games/bom/puzzles/${id}.js`)).default, m = z.make(r, level), [code] = makeCodes(r, 1, 1), t0 = Date.now(); theme(code);
-  app.innerHTML = `<main class="screen"><header class="top"><div class="st"><b>${z.title}</b><span>Oefenen</span></div><div class="time"></div></header><section class="piece"></section><div class="cluebox"></div><div class="step" style="grid-template-columns:1fr 1fr"><button class="b2 txt bk">Terug</button><button class="b2 txt nw">Nieuwe</button></div></main>`;
+  app.innerHTML = `<main class="screen"><header class="top"><div class="st"><b>${z.title}</b><span>Oefenen</span></div><div class="time"></div></header><div class="whobox">${who(code)}</div><section class="piece"></section><div class="cluebox"></div><div class="step" style="grid-template-columns:1fr 1fr"><button class="b2 txt bk">Terug</button><button class="b2 txt nw">Nieuwe</button></div></main>`;
   const clock = () => 180 - (Math.floor((Date.now() - t0) / 1000) % 180), tm = app.querySelector('.time'), i = setInterval(() => { const s = clock(); tm.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 100);
   const c = z.piece(m.piece, { root: app.querySelector('.piece'), buzz, hint: toast, clock, submit: async (v, o = {}) => { const good = z.check ? z.check(m.answer, v) : JSON.stringify(v) === JSON.stringify(m.answer); if (good) { toast('Goed!', 'good'); tone(660, 990, 0, 0.3, 'triangle', 0.3); setTimeout(() => app.isConnected && stop && play(id), 1300); } else if (!o.soft) toast('Fout!', 'bad'); return { good }; } });
   app.querySelector('.cluebox').append(clueBox(code, z.clue(m.clue))); stop = () => { clearInterval(i); c?.(); }; app.querySelector('.bk').onclick = menu; app.querySelector('.nw').onclick = () => play(id); scrollTo(0, 0); fit(app);
