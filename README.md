@@ -27,6 +27,15 @@ game is going on, and goes back to the installed one if it breaks. Players stay 
 - To stop updates, add `-e UPDATE_FROM=`.
 - `media/` and `data/` on your server are never touched by an update. Files in your own `media/` win over those from GitHub.
 
+## Play somewhere else, over the internet
+
+With Nginx Proxy Manager, add a proxy host: your own (sub)domain, scheme `http`, your unRAID IP, port `2027`, and an SSL
+certificate with Force SSL. Leave "Cache Assets" off. Nothing else is needed: WebSockets are not used.
+
+Players from outside need the party code. The QR code in the lobby contains it, and it is shown next to it. It is also in
+`data/code.txt` and in `docker logs spelavond`. To choose your own, change that file or add `-e PARTY_CODE=...`, then restart.
+On your own network nobody needs a code. Your proxy must pass `X-Forwarded-For` or `X-Real-IP`, as Nginx Proxy Manager does.
+
 ## Try it alone
 
 - `/oefenen` shows every puzzle with its rule underneath.

@@ -53,6 +53,12 @@ try {
     await until(() => H.v.game.phase === 'end', 2000, 'end'); ok(H.v.game.wins === 3 && H.v.game.awards.length, 'result'); await H.act('stop'); await nap(30); ok(H.v.stage === 'lobby', 'lobby');
     for (const b of bots) { await b.act('leave'); b.quit(); } console.log(`Full game ok with ${n} players`); await nap(50);
   }
+  { // from outside: only with the party code
+    const out = (d, ip = '1.2.3.4') => fetch(B + '/api/join', { method: 'POST', headers: { 'X-Forwarded-For': ip }, body: JSON.stringify(d) }).then((r) => r.json());
+    ok((await out({ name: 'Vreemde' })).needCode, 'code asked'); ok((await out({ name: 'Vreemde', code: 'FOUT' })).needCode, 'wrong code refused');
+    const h = await new Bot('Thuis').join(), g = await out({ name: 'Gast', code: h.v.code.toLowerCase() }); ok(g.token, 'right code works');
+    for (let i = 0; i < 25; i++) await out({ name: 'Vreemde', code: 'X' + i + 'ABC' }, '6.6.6.6'); ok(!(await out({ name: 'Vreemde', code: h.v.code }, '6.6.6.6')).token, 'guessing is blocked'); await h.act('leave'); h.quit(); await post('/api/act', { token: g.token, type: 'leave' });
+  }
   for (const p of ['/../server.js', '/media/../server.js', '/games/..%2f..%2fpackage.json', '/%2e%2e/server.js']) ok((await fetch(B + p)).status === 404, 'path ' + p);
   console.log('All good');
 } catch (e) { console.error(e); code = 1; }

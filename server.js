@@ -25,6 +25,15 @@ for (const dir of fs.readdirSync(path.join(ROOT, 'games')).sort()) {
   } catch (e) { console.error(`Game "${dir}" could not be loaded:`, e); }
 }
 
+// ---------- party code: needed from outside (through a proxy such as Nginx), not on your own network ----------
+const CODE_FILE = process.env.DATA_DIR ? path.join(process.env.DATA_DIR, 'code.txt') : null;
+let CODE = (process.env.PARTY_CODE || '').toUpperCase();
+if (!CODE && CODE_FILE) { try { CODE = fs.readFileSync(CODE_FILE, 'utf8').trim().toUpperCase(); } catch {} }
+if (!/^[A-Z0-9]{4,12}$/.test(CODE)) { CODE = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPRSTVWXZ'[crypto.randomInt(21)]).join(''); if (CODE_FILE) { try { fs.writeFileSync(CODE_FILE, CODE); } catch (e) { console.error('Could not save the party code:', e.message); } } }
+const outside = (req) => !!(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || req.headers['x-forwarded-proto'] || req.headers.forwarded);
+const wrong = new Map(); // address -> wrong codes, forgotten every ten minutes
+setInterval(() => wrong.clear(), 600e3).unref();
+
 // ---------- party state ----------
 const players = new Map(); // token -> player
 let nextId = 1, hostId = null, stage = 'lobby', picked = null, current = null;
@@ -56,7 +65,7 @@ function viewFor(p) {
     me: { id: p.id, name: p.name, host: p.id === hostId },
     hostOnline: list().some((x) => x.id === hostId && online(x)),
     players: list().map((x) => ({ id: x.id, name: x.name, on: online(x), host: x.id === hostId })),
-    stage, picked, max: MAX_PLAYERS, version: VERSION,
+    stage, picked, max: MAX_PLAYERS, version: VERSION, code: CODE,
     games: [...games.values()].map((g) => ({ id: g.id, name: g.name, desc: g.desc, min: g.min, max: g.max, color: g.color, settings: g.settings || [] })),
     settings: picked ? settings[picked] : null,
     game: stage === 'game' ? current.view(p) : null,
@@ -151,6 +160,11 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && p === '/api/join') {
       const m = await body(req), name = cleanName(m.name), old = players.get(m.token);
       if (!name) return json(res, 400, { error: 'Vul een naam in' });
+      if (!old && outside(req)) {
+        const ip = String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').slice(0, 60), n = wrong.get(ip) || 0, all = [...wrong.values()].reduce((q, x) => q + x, 0);
+        if (n >= 20 || all >= 300) return json(res, 429, { error: 'Te vaak een verkeerde code. Probeer het over tien minuten weer' });
+        if (String(m.code || '').trim().toUpperCase() !== CODE) { if (m.code) wrong.set(ip, n + 1); return json(res, 403, { needCode: true, error: m.code ? 'Die code klopt niet' : 'Vul de code in' }); }
+      }
       if (old) { old.name = name; changed(); return json(res, 200, { token: old.token }); }
       if (players.size >= MAX_PLAYERS) return json(res, 409, { error: `Het zit vol: maximaal ${MAX_PLAYERS} spelers` });
       if (list().some((x) => x.name.toLowerCase() === name.toLowerCase())) return json(res, 409, { error: 'Die naam is al bezet' });
@@ -187,4 +201,4 @@ const server = http.createServer(async (req, res) => {
   } catch (e) { console.error(e); if (!res.headersSent) json(res, 400, { error: 'Er ging iets mis' }); }
 });
 setInterval(() => { for (const p of players.values()) for (const s of p.streams) { try { s.write('event: hi\ndata: 1\n\n'); } catch {} } }, 5000);
-server.listen(PORT, () => console.log(`Spelavond is running on port ${PORT}`));
+server.listen(PORT, () => console.log(`Spelavond is running on port ${PORT}. Party code for players from outside: ${CODE}`));
