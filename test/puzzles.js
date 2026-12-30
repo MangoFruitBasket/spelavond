@@ -1,7 +1,7 @@
 // Every puzzle, every level, many times: does the rule really lead to the answer? Uses only what the two players can see.
-import { rng } from '../games/vault/logic.js';
+import { rng } from '../games/bom/logic.js';
 import fs from 'node:fs';
-const dir = new URL('../games/vault/puzzles/', import.meta.url), P = {};
+const dir = new URL('../games/bom/puzzles/', import.meta.url), P = {};
 for (const f of fs.readdirSync(dir)) P[f.slice(0, -3)] = (await import(new URL(f, dir))).default;
 const h = (n) => ((((n - 1) % 12) + 12) % 12) + 1, num = (s) => +s.match(/\d+/)[0];
 const NAMES = { mango: 'mango’s', citroen: 'citroenen', kers: 'kersen', peer: 'peren' }, WC = { rood: 'rode', geel: 'gele', blauw: 'blauwe', wit: 'witte', groen: 'groene' };

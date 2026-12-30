@@ -1,6 +1,6 @@
 # Spelavond
 
-A small server for party games where everyone plays on their own phone. First game: **De Kluis**, 2 to 15 players, 16 puzzles.
+A small server for party games where everyone plays on their own phone. First game: **De Bom**, 2 to 15 players, 16 puzzles.
 It uses plain Node, with nothing to install or build.
 
 ## Install on unRAID
@@ -32,13 +32,17 @@ game is going on, and goes back to the installed one if it breaks. Players stay 
 - `/oefenen` shows every puzzle with its rule underneath.
 - `/?speler=2`, `/?speler=3` and so on act as extra players in one browser.
 
-## Your own vault videos
+## Your own videos
 
-Put `kluis-open.mp4` and `kluis-dicht.mp4` in `media/`. See `media/LEESMIJ.txt`. They are picked up at the start of the next round.
+Put `bom-uit.mp4` (defused) and `bom-boem.mp4` (boom) in `media/`. See `media/LEESMIJ.txt`. They are picked up at the start of the next round.
+
+## The vault version
+
+The earlier version, De Kluis, is kept as it was in the `kluis` branch.
 
 ## Add a puzzle
 
-Add one file to `games/vault/puzzles/`, then push it. The game includes it in the draw by itself.
+Add one file to `games/bom/puzzles/`, then push it. The game includes it in the draw by itself.
 
 ```js
 import { el, stepper, tiles } from '../kit.js';
@@ -62,7 +66,7 @@ Make a folder `games/<name>/` with:
 - `server.js`: exports `name`, `desc`, `color`, `min`, `max`, `settings` and `create(ctx)`. `create` returns `view(player)`, `action(player, data, isHost)`, and optionally `left(id)`, `offline(id)` and `stop()`.
 - `client.js`: exports `start(app, api)`, which returns `update(view)` and `leave()`.
 
-It then shows up on the game picker. `games/vault` is the working example.
+It then shows up on the game picker. `games/bom` is the working example.
 
 ## Test
 

@@ -1,7 +1,0 @@
-Zet hier je eigen beelden neer. Ze vervangen vanzelf de tijdelijke animaties (geen herstart nodig).
-
-  kluis-open.mp4    als de kluis opengaat
-  kluis-dicht.mp4   als de kluis dicht blijft
-
-Mag ook: .webm .mov .gif .png .jpg .webp
-Voor iPhones: .mp4 met H.264-beeld, liefst onder de 10 MB.

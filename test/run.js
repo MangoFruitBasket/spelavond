@@ -26,8 +26,9 @@ try {
   for (const n of [2, 3, 4, 5, 8, 11, 15]) {
     const bots = []; for (let i = 0; i < n; i++) bots.push(await new Bot('Robot ' + (i + 1)).join());
     const H = bots[0]; ok(H.v.me.host, 'first is host'); if (n === 15) ok((await post('/api/join', { name: 'Te veel' })).error, 'max 15');
-    ok((await bots[1].act('pick', { game: 'vault' })) && H.v.picked === null, 'only host picks');
-    await H.act('pick', { game: 'vault' }); await H.act('set', { id: 'rounds', value: 3 }); await H.act('start');
+    ok((await bots[1].act('pick', { game: 'bom' })) && H.v.picked === null, 'only host picks');
+    await H.act('pick', { game: 'bom' }); await H.act('set', { id: 'rounds', value: 3 }); await H.act('start');
+    await until(() => bots.every((b) => b.v.game?.phase === 'read'), 3000, 'instructions'); for (const b of bots.slice(1)) await b.g({ do: 'ready' }); await nap(150); ok(H.v.game.phase === 'read' && H.v.game.ready.filter((x) => x.ok).length === n - 1, 'waits for everyone'); await H.g({ do: 'ready' });
     for (let round = 1; round <= 3; round++) {
       await until(() => bots.every((b) => b.v.game?.phase === 'play' && b.v.game.round === round && b.v.game.piece), 9000, `play ${n}/${round}`);
       ok(!JSON.stringify(H.v.game).includes('answer'), 'answer leaked'); ok(new Set(bots.map((b) => b.v.game.piece.code.light + b.v.game.piece.code.sign)).size === n, 'code names unique'); ok(new Set(bots.map((b) => b.v.game.piece.id)).size === n, 'puzzles unique');

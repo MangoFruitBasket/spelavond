@@ -1,4 +1,4 @@
-// De Kluis: one safe, one piece per player, every rule in someone else's hands.
+// De Bom: one bomb, one part per player, every rule in someone else's hands.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -13,10 +13,10 @@ for (const f of fs.readdirSync(DIR).filter((n) => n.endsWith('.js')).sort()) {
 }
 console.log(`  ${puzzles.size} puzzles`);
 
-const BRIEF = 6000, HOLD = 1500, LOCK = 3000;
+const FUSE = 4000, BRIEF = 6000, HOLD = 1500, LOCK = 3000;
 
 export default {
-  name: 'De Kluis', desc: 'Kraak samen de kluis van 2027. Iedereen heeft een stuk, niemand heeft alles.', color: '#F4C95D', min: 2, max: 15,
+  name: 'De Bom', desc: 'Maak samen de bom onschadelijk. Iedereen heeft een onderdeel, niemand weet alles.', color: '#FF8A5C', min: 2, max: 15,
   settings: [
     { id: 'rounds', label: 'Aantal rondes', type: 'number', min: 1, max: 12, def: 4 },
     { id: 'level', label: 'Moeilijkheid', def: 'up', options: [{ v: 'up', label: 'Loopt op' }, { v: '1', label: 'Makkelijk' }, { v: '2', label: 'Normaal' }, { v: '3', label: 'Moeilijk' }] },
@@ -27,7 +27,8 @@ export default {
 
   create(ctx) {
     const r = rng(), S = ctx.settings, stats = new Map();
-    let bag = [], round = 0, phase = '', pieces = [], team = [], until = 0, startAt = 0, mistakes = 0, maxM = 3, level = 1, holding = new Set(), holdSince = 0, event = null, evN = 0, why = '', leftAtEnd = 0, wins = 0, media = {}, skipAt = 0;
+    let bag = [], round = 0, phase = '', pieces = [], team = [], until = 0, startAt = 0, mistakes = 0, maxM = 3, level = 1, holding = new Set(), holdSince = 0, event = null, evN = 0, why = '', leftAtEnd = 0, wins = 0, media = {}, skipAt = 0, dur = 1;
+    let briefed = false; const ready = new Set(); // the instructions, only before the first bomb
     const stat = (id) => { if (!stats.has(id)) stats.set(id, { solved: 0, wrong: 0, best: null }); return stats.get(id); };
     const locks = new Map();
     const draw = () => { if (!bag.length) bag = r.shuffle([...puzzles.keys()]); return bag.pop(); };
@@ -52,10 +53,19 @@ export default {
       }
       maxM = S.mistakes === 'auto' ? (N <= 4 ? 3 : N <= 9 ? 4 : 5) : Number(S.mistakes);
       const secs = S.time === 'auto' ? Math.round((105 + 45 * layers + 8 * N) * (level === 3 ? 0.9 : level === 1 ? 1.1 : 1)) : Number(S.time) * 60;
-      media = { open: ctx.media('kluis-open'), dicht: ctx.media('kluis-dicht') };
-      phase = 'brief'; startAt = Date.now() + BRIEF; until = startAt + secs * 1000;
+      media = { open: ctx.media('bom-uit'), dicht: ctx.media('bom-boem') };
+      dur = secs * 1000;
+      if (briefed) light(BRIEF); else phase = 'read';
       ctx.changed();
     }
+    function light(wait) { phase = 'brief'; startAt = Date.now() + wait; until = startAt + dur; ctx.changed(); }
+    // Everyone has read the instructions (or the host does not want to wait): light the fuse
+    function go() {
+      if (phase !== 'read') return;
+      if (!team.every(ctx.isOnline) && ctx.players().length >= 2) begin(round); // leave out dead phones
+      briefed = true; light(FUSE);
+    }
+    const checkReady = () => { const h = holders(); if (phase === 'read' && h.length >= 2 && h.every((id) => ready.has(id))) go(); };
     const mine = (id) => pieces.find((x) => x.owner === id && !x.solved);
     const rule = (id) => pieces.find((x) => x.helper === id && !x.solved);
     function fail(reason) { phase = 'fail'; why = reason; leftAtEnd = Math.max(0, until - Date.now()); ctx.changed(); }
@@ -80,9 +90,11 @@ export default {
 
     return {
       stop() { clearInterval(timer); },
-      offline(id) { holding.delete(id); checkHold(); },
-      // Player really gone: their piece and the rule they held are set for free, so nobody gets stuck.
+      offline(id) { holding.delete(id); checkHold(); checkReady(); },
+      // Player really gone: their part and the rule they held are switched off for free, so nobody gets stuck.
       left(id) {
+        ready.delete(id);
+        if (phase === 'read' && ctx.players().length >= 2) { begin(round); return checkReady(); }
         team = team.filter((x) => x !== id); holding.delete(id);
         if (phase === 'play' || phase === 'brief') for (const x of pieces) if (!x.solved && (x.owner === id || x.helper === id)) solve(x);
         checkHold(); ctx.changed();
@@ -96,15 +108,17 @@ export default {
           if (wait > 0) return { wait };
           let good = false;
           try { const z = puzzles.get(x.id); good = z.check ? !!z.check(x.answer, m.value) : JSON.stringify(x.answer) === JSON.stringify(m.value); } catch {}
-          if (good) { solve(x, p.id); say('good', `${p.name} heeft een stuk vastgezet`, p.id); return { good: true }; }
+          if (good) { solve(x, p.id); say('good', `${p.name} heeft een onderdeel uitgezet`, p.id); return { good: true }; }
           if (m.soft) return { good: false };
           mistakes++; stat(p.id).wrong++; locks.set(p.id, now + LOCK);
           say('bad', `Fout bij ${p.name}!`, p.id);
           if (mistakes >= maxM) fail('fouten');
           return { good: false, wait: LOCK };
         }
+        if (m.do === 'ready' && phase === 'read') { ready.add(p.id); checkReady(); return; }
         if (m.do === 'hold' && phase === 'unlock') { if (m.on) holding.add(p.id); else holding.delete(p.id); checkHold(); return; }
         if (!host) return;
+        if (m.do === 'go') return go();
         if (m.do === 'skip' && phase === 'unlock') return opened();
         if (m.do === 'giveup' && phase === 'play') return fail('gestopt');
         if (m.do === 'retry' && phase === 'fail') return begin(round);
@@ -113,7 +127,7 @@ export default {
       view(p) {
         const now = Date.now(), inTeam = team.includes(p.id), a = mine(p.id), b = rule(p.id), playing = phase === 'play' || phase === 'brief';
         const v = {
-          phase, round, rounds: S.rounds, level, wins, event, why, media, inTeam, mistakes, maxM: maxM > 50 ? 0 : maxM,
+          phase, round, rounds: S.rounds, level, wins, event, why, media, inTeam, dur, mistakes, maxM: maxM > 50 ? 0 : maxM,
           startIn: Math.max(0, startAt - now), left: phase === 'play' ? Math.max(0, until - now) : phase === 'brief' ? until - startAt : leftAtEnd,
           done: pieces.filter((x) => x.solved).length, total: pieces.length,
           segs: pieces.map((x) => ({ s: x.solved ? 1 : 0, m: x === a ? 1 : 0 })),
@@ -124,11 +138,12 @@ export default {
           v.clue = b && phase === 'play' ? { key: b.key, id: b.id, code: b.code, data: b.clue } : null;
           v.code = a?.code;
         }
+        if (phase === 'read') { v.ready = team.map((id) => ({ name: ctx.nameOf(id), ok: ready.has(id), on: ctx.isOnline(id) })); v.iRead = ready.has(p.id); }
         if (phase === 'unlock') { v.hold = { n: holders().filter((id) => holding.has(id)).length, of: holders().length, waiting: holders().filter((id) => !holding.has(id)).map(ctx.nameOf).slice(0, 4), skip: !skipAt }; }
         if (phase === 'end') {
           const all = [...stats].filter(([id]) => ctx.nameOf(id) !== '?'), max = (f) => all.filter((x) => f(x[1]) > 0).sort((x, y) => f(y[1]) - f(x[1]))[0];
           const fast = all.filter((x) => x[1].best !== null).sort((x, y) => x[1].best - y[1].best)[0], wrong = max((s) => s.wrong), most = max((s) => s.solved);
-          v.awards = [fast && ['Snelste kraker', ctx.nameOf(fast[0]), `${(fast[1].best / 1000).toFixed(0)} seconden`], most && ['Meeste stukken', ctx.nameOf(most[0]), `${most[1].solved} vastgezet`], wrong && ['Brokkenpiloot', ctx.nameOf(wrong[0]), `${wrong[1].wrong} ${wrong[1].wrong === 1 ? 'fout' : 'fouten'}`]].filter(Boolean);
+          v.awards = [fast && ['Snelste ontmantelaar', ctx.nameOf(fast[0]), `${(fast[1].best / 1000).toFixed(0)} seconden`], most && ['Meeste onderdelen', ctx.nameOf(most[0]), `${most[1].solved} uitgezet`], wrong && ['Brokkenpiloot', ctx.nameOf(wrong[0]), `${wrong[1].wrong} ${wrong[1].wrong === 1 ? 'fout' : 'fouten'}`]].filter(Boolean);
         }
         return v;
       },

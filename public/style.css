@@ -46,14 +46,13 @@ h1{font-size:46px}h2{font-size:30px}p{margin:0}
 #toast{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translate(-50%,-140%);transition:transform .25s;background:#F3F1E7;color:var(--ink);border-radius:16px;padding:12px 20px;font-weight:700;font-size:18px;z-index:50;pointer-events:none;max-width:90vw;text-align:center}
 #toast.on{transform:translate(-50%,0)}#toast.bad{background:#D8341F;color:#fff}#toast.good{background:#5FD69A}
 #offline{position:fixed;inset:auto 0 0;background:#D8341F;color:#fff;text-align:center;padding:10px;font-weight:700;z-index:60}
-/* the vault */
+/* the game */
 .top{display:flex;align-items:center;gap:12px}
-.top .mini{width:58px;height:58px;flex:none}
 .top .st{flex:1;min-width:0}
 .top .st b{display:block;font:800 26px/1.1 "Big Shoulders Display",sans-serif}
 .top .st span{font-size:15px;color:var(--soft)}
-.top .time{font:900 42px/1 "Big Shoulders Display",sans-serif;color:#FF9A7D;font-variant-numeric:tabular-nums}
-.top .time.low{color:#fff;background:#D8341F;border-radius:10px;padding:4px 8px}
+.top .time{padding:6px 10px 4px;border-radius:10px;background:#14060A;box-shadow:inset 0 0 0 3px #4A1F28;font:900 38px/1 "Big Shoulders Display",sans-serif;color:#FF6A58;font-variant-numeric:tabular-nums}
+.top .time.low{color:#fff;background:#D8341F;}
 .top .menu{background:none;width:44px;height:44px;margin:0 -12px 0 -6px;display:grid;place-items:center;color:var(--soft)}
 .who{display:flex;align-items:center;gap:12px}
 .who span{display:block;font-size:15px;line-height:1.2;color:var(--soft)}
@@ -110,28 +109,41 @@ h1{font-size:46px}h2{font-size:30px}p{margin:0}
 .finger.on{background:var(--gold);color:var(--ink);transform:scale(.95)}
 .finger svg{width:56%;height:56%;pointer-events:none}
 .count{font:900 150px/1 "Big Shoulders Display",sans-serif;color:var(--gold)}
-/* placeholders for the vault opening and staying shut */
-.stage{align-self:center;width:min(100%,46vh);aspect-ratio:1;position:relative;border-radius:28px;overflow:hidden;perspective:900px}
-.stage.media{width:100%;aspect-ratio:auto;background:#000}
+/* the bomb, and placeholders for defused and boom */
+.bomb{display:block;width:100%;height:auto}
+.bombbox{width:84px;flex:none;margin:-6px 0 -8px -4px}
+.bigbomb{width:min(200px,26vh)}
+.spark>g{animation:spark .28s infinite alternate}
+.led{animation:blink 1s infinite alternate}
+.last{width:100%;max-width:342px;max-height:12vh}
+.stage{align-self:center;width:min(100%,42vh);aspect-ratio:1;position:relative}
+.stage.media{width:100%;aspect-ratio:auto;background:#000;border-radius:24px;overflow:hidden}
 .stage video,.stage img{display:block;width:100%;max-height:58vh;object-fit:contain}
-.safe{position:absolute;inset:0;background:#3A4366;border-radius:28px}
-.inside{position:absolute;inset:9%;border-radius:50%;background:radial-gradient(#FFF6D8,#F4C95D 65%,#C99A35);display:grid;place-items:center;color:var(--ink);font:900 min(76px,11vh)/1 "Big Shoulders Display",sans-serif}
-.door{position:absolute;inset:7%;transform-origin:0 50%}
-.door svg{display:block;width:100%;height:100%}
-.door .wheel{transform-origin:100px 100px}
-.stage.open .door{animation:swing 1.6s 1.3s cubic-bezier(.5,0,.3,1) both}
-.stage.open .wheel{animation:spin 1.2s ease-in-out both}
-.stage.open .inside{animation:glow 1s 2.4s both}
-.stage.shut .safe{animation:shake .5s 3}
-.stage.shut .wheel{animation:jam .5s 3}
-.stage .lampje{position:absolute;right:5%;top:5%;width:7%;aspect-ratio:1;border-radius:50%;background:#5FD69A}
-.stage.shut .lampje{background:#FF3B26;animation:blink .5s 6 alternate}
-@keyframes spin{to{transform:rotate(360deg)}}
-@keyframes swing{to{transform:rotateY(-108deg)}}
-@keyframes glow{from{transform:scale(.7)}to{transform:scale(1)}}
-@keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
-@keyframes jam{50%{transform:rotate(24deg)}}
-@keyframes blink{to{opacity:.25}}
+.stage.uit .bomb{width:84%;margin:8% auto 0;animation:bounce .5s cubic-bezier(.3,1.6,.6,1) backwards}
+.stage.uit>i{position:absolute;width:9px;height:15px;border-radius:2px;animation:fall 1.8s ease-in infinite backwards}
+.stage.boem{animation:shake .4s 3}
+.stage.boem svg{display:block;width:100%;height:100%;overflow:visible}
+.ex{animation:burst .45s cubic-bezier(.2,1.7,.5,1) backwards}.ex:nth-child(2){animation-delay:.08s}.ex:nth-child(3){animation-delay:.16s}.ex:nth-child(4){animation-delay:.26s}
+@keyframes spark{to{transform:scale(.72) rotate(24deg)}}
+@keyframes bounce{from{transform:scale(.5)}}
+@keyframes fall{from{transform:translateY(-60px);opacity:0}30%{opacity:1}to{transform:translateY(90px);opacity:0}}
+@keyframes burst{from{transform:scale(0)}}
+@keyframes shake{25%{transform:translateX(-12px)}75%{transform:translateX(12px)}}
+@keyframes blink{to{opacity:.3}}
+/* instructions */
+.uitleg{gap:12px}.uitleg section{display:flex;flex-direction:column;gap:8px}
+.ut{display:flex;align-items:center;justify-content:space-between}.ut .bomb{width:84px;margin:-8px 0}
+.uitleg h2{font:700 18px/1.25 Barlow,sans-serif;display:flex;align-items:center;gap:10px}
+.uitleg h2 i{flex:none;width:32px;height:32px;border-radius:50%;color:var(--ink);display:grid;place-items:center;font:900 22px/1 "Big Shoulders Display",sans-serif}
+.vb1{padding:12px 14px;border-radius:20px;background:#1B2C57;box-shadow:inset 0 0 0 3px #6FB4FF}
+.vb1 p{font-size:16px;color:#C9D6F5}.vw{border-radius:14px;background:#0B1020;padding:4px 0;margin:8px 0}.vw svg{display:block;width:92%;margin:0 auto;max-height:5vh}
+.uitleg .who b{font-size:24px}.uitleg .clue p{margin-top:4px;font-size:16px}
+.onder{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));margin-top:auto}
+.onder .b1{background:var(--gold);box-shadow:0 0 0 10px var(--bg)}
+.klaar{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:left}
+.klaar div{min-height:46px;border-radius:23px;padding:4px 14px;display:flex;align-items:center;justify-content:space-between;gap:6px;font-weight:700;box-shadow:inset 0 0 0 3px #4A5377;color:#C3CAE0}
+.klaar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.klaar small{font-size:14px;white-space:nowrap}
+.klaar .ok{background:#5FD69A;box-shadow:none;color:var(--ink)}.klaar .off{opacity:.5}
 .awards{display:grid;gap:10px;width:100%}
 .award{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px;border-radius:18px;background:var(--dim);text-align:left}
 .award b{display:block;font:900 28px/1.1 "Big Shoulders Display",sans-serif;color:var(--gold)}
@@ -139,5 +151,5 @@ h1{font-size:46px}h2{font-size:30px}p{margin:0}
 dialog{border:0;border-radius:24px;background:#1B2748;color:#F3F1E7;width:min(420px,calc(100vw - 32px));padding:22px}
 dialog::backdrop{background:rgba(0,0,0,.7)}
 dialog .in{display:flex;flex-direction:column;gap:12px}
-@media (max-height:720px){.screen{gap:10px;padding-top:calc(10px + env(safe-area-inset-top))}.top .mini{width:56px;height:56px}.art{max-height:33vh}.b1,.b2{min-height:54px}.piece{gap:9px}}
-@media (prefers-reduced-motion:reduce){.stage *,.stage{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}.turn{transition:none}}
+@media (max-height:720px){.screen{gap:10px;padding-top:calc(10px + env(safe-area-inset-top))}.art{max-height:33vh}.b1,.b2{min-height:54px}.piece{gap:9px}}
+@media (prefers-reduced-motion:reduce){.spark>g,.led,.stage.uit>i{animation:none!important}.stage *,.stage{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}.turn{transition:none}}

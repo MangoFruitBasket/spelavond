@@ -177,7 +177,7 @@ const server = http.createServer(async (req, res) => {
       return changed();
     }
     if (p === '/api/status') return json(res, 200, { busy: stage === 'game' && list().some(online), games: games.size, version: VERSION });
-    if (p === '/api/puzzles') return json(res, 200, games.get(url.searchParams.get('game') || 'vault')?.puzzles?.() || []);
+    if (p === '/api/puzzles') return json(res, 200, games.get(url.searchParams.get('game') || 'bom')?.puzzles?.() || []);
     if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end();
     if (p === '/') return file(req, res, path.join(ROOT, 'public'), 'index.html');
     if (p === '/oefenen') return file(req, res, path.join(ROOT, 'public'), 'oefenen.html');

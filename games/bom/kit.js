@@ -36,6 +36,12 @@ export function tone(from, to, start, len, type = 'sine', vol = 0.2) {
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.03, len / 3)); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
   o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + len + 0.05);
 }
+export function boom() {
+  wakeAudio(); if (!ac) return;
+  const n = ac.sampleRate * 1.8, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3;
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; f.type = 'lowpass'; f.frequency.value = 700; g.gain.value = 0.9; s.connect(f); f.connect(g); g.connect(ac.destination); s.start();
+  tone(120, 30, 0, 1.1, 'sine', 0.6);
+}
 export const melody = (notes) => notes.forEach((n, i) => { const f = 330 * 2 ** (n / 12); tone(f, f, i * 0.42, 0.4, 'triangle', 0.35); });
 
 // ---------- controls ----------
