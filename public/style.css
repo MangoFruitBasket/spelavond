@@ -43,8 +43,8 @@ h1{font-size:46px}h2{font-size:30px}p{margin:0}
 .numb{display:grid;grid-template-columns:64px 1fr 64px;align-items:center;text-align:center}
 .numb b{font:900 34px "Big Shoulders Display",sans-serif}
 .numb .b2{min-height:52px}
-#toast{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translate(-50%,-140%);transition:transform .25s;background:#F3F1E7;color:var(--ink);border-radius:16px;padding:12px 20px;font-weight:700;font-size:18px;z-index:50;pointer-events:none;max-width:90vw;text-align:center}
-#toast.on{transform:translate(-50%,0)}#toast.bad{background:#D8341F;color:#fff}#toast.good{background:#5FD69A}
+#toast{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translate(-50%,-140%);opacity:0;transition:transform .25s,opacity .25s;background:#F3F1E7;color:var(--ink);border-radius:16px;padding:12px 20px;font-weight:700;font-size:18px;z-index:50;pointer-events:none;max-width:90vw;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}#toast.bad{background:#D8341F;color:#fff}#toast.good{background:#5FD69A}
 #offline{position:fixed;inset:auto 0 0;background:#D8341F;color:#fff;text-align:center;padding:10px;font-weight:700;z-index:60}
 /* the game */
 .top{display:flex;align-items:center;gap:12px}
@@ -105,8 +105,8 @@ h1{font-size:46px}h2{font-size:30px}p{margin:0}
 .tile.swap{display:flex;align-items:center;justify-content:space-between;gap:4px;font-weight:700}.tile.swap i{width:16px;height:16px;border-radius:50%;border:2px solid var(--ink);flex:none}
 .lock{position:absolute;inset:-6px;border-radius:26px;background:rgba(150,25,15,.94);display:grid;place-items:center;text-align:center;z-index:5}
 .lock b{font:900 54px/1.05 "Big Shoulders Display",sans-serif}
-.finger{width:min(270px,70vw);aspect-ratio:1;border-radius:50%;background:var(--dim);display:grid;place-items:center;touch-action:none;-webkit-touch-callout:none;color:var(--soft);transition:background .15s,transform .15s}
-.finger.on{background:var(--gold);color:var(--ink);transform:scale(.95)}
+.finger{width:min(250px,64vw,31vh);aspect-ratio:1;border-radius:50%;background:var(--gold);display:grid;place-items:center;touch-action:none;-webkit-touch-callout:none;color:var(--ink);transition:background .15s,transform .15s}
+.finger.on{background:#5FD69A;transform:scale(.95)}
 .finger svg{width:56%;height:56%;pointer-events:none}
 .count{font:900 150px/1 "Big Shoulders Display",sans-serif;color:var(--gold)}
 /* the bomb, and placeholders for defused and boom */
@@ -131,6 +131,7 @@ h1{font-size:46px}h2{font-size:30px}p{margin:0}
 @keyframes shake{25%{transform:translateX(-12px)}75%{transform:translateX(12px)}}
 @keyframes blink{to{opacity:.3}}
 /* instructions */
+@media (max-height:720px){.bombbox{width:70px}.screen.uitleg{gap:7px}.uitleg h1{font-size:36px}.ut .bomb.bomb{width:64px}.vw.vw svg{max-height:4vh}.uitleg .vw{margin:5px 0}}
 .uitleg{gap:12px}.uitleg section{display:flex;flex-direction:column;gap:8px}
 .ut{display:flex;align-items:center;justify-content:space-between}.ut .bomb{width:84px;margin:-8px 0}
 .uitleg h2{font:700 18px/1.25 Barlow,sans-serif;display:flex;align-items:center;gap:10px}

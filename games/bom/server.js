@@ -13,7 +13,8 @@ for (const f of fs.readdirSync(DIR).filter((n) => n.endsWith('.js')).sort()) {
 }
 console.log(`  ${puzzles.size} puzzles`);
 
-const FUSE = 4000, BRIEF = 6000, HOLD = 1500, LOCK = 3000;
+// FAST shortens the waits, for the automatic test
+const FAST = process.env.FAST ? 10 : 1, FUSE = 4000 / FAST, BRIEF = 6000 / FAST, HOLD = 1500 / FAST, LOCK = 3000 / FAST;
 
 export default {
   name: 'De Bom', desc: 'Maak samen de bom onschadelijk. Iedereen heeft een onderdeel, niemand weet alles.', color: '#FF8A5C', min: 2, max: 15,
