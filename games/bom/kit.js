@@ -7,7 +7,7 @@ export const ICON = { left: 'M15 5L8 12L15 19', right: 'M9 5L16 12L9 19', up: 'M
 export const speaker = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5V14.5H8L13 19V5L8 9.5Z" fill="currentColor"/><path d="M16.5 9A4.5 4.5 0 0 1 16.5 15M19 6A8.5 8.5 0 0 1 19 18"/></svg>';
 
 // ---------- code name badges ----------
-const SIGN = {
+export const SIGN = {
   maan: '<path d="M30 14A12.5 12.5 0 1 0 38 31A11 11 0 0 1 30 14Z"/>',
   ster: '<path d="M26 12L30 21.5L40 22.3L32.3 29L34.7 39L26 33.6L17.3 39L19.7 29L12 22.3L22 21.5Z"/>',
   bel: '<path d="M16 33H36L33 29V23A7 7 0 0 0 19 23V29Z"/><circle cx="26" cy="36" r="2.5"/>',

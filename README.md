@@ -1,6 +1,6 @@
 # Spelavond
 
-A small server for party games where everyone plays on their own phone. First game: **De Bom**, 2 to 15 players, 15 puzzles.
+A small server for party games where everyone plays on their own phone. First game: **De Bom**, 2 to 15 players, 25 puzzles.
 It uses plain Node, with nothing to install or build.
 
 ## Install on unRAID

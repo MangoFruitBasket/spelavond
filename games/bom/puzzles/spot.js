@@ -1,0 +1,20 @@
+import { el, main, note } from '../kit.js';
+// Things that can differ: [x, y] is where you tap
+const AT = [[252, 36], [160, 64], [230, 82], [230, 118], [40, 56], [116, 111], [40, 112], [153, 126], [100, 34], [112, 162]];
+const star = (x, y, r, c) => `<path d="M${Array.from({ length: 10 }, (_, k) => { const q = k % 2 ? r * 0.45 : r; return `${(x + q * Math.sin((Math.PI * k) / 5)).toFixed(1)} ${(y - q * Math.cos((Math.PI * k) / 5)).toFixed(1)}`; }).join('L')}Z" fill="${c}"/>`;
+const scene = (v, extra = '') => `<svg class="art scene" viewBox="0 0 300 180" role="img" aria-label="Winterplaatje"><rect width="300" height="180" rx="16" fill="#1C2C57"/><circle cx="252" cy="36" r="18" fill="#FFE9A8"/>${v[0] ? '' : '<circle cx="244" cy="31" r="16" fill="#1C2C57"/>'}${[[40, 24], [196, 24], [284, 84], [66, 48], [206, 58]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#fff"/>`).join('')}${v[8] ? `<g stroke="#FF8CC0" stroke-width="3.5" stroke-linecap="round">${Array.from({ length: 8 }, (_, i) => `<path d="M100 26V18" transform="rotate(${i * 45} 100 34)"/>`).join('')}</g>` : ''}<path d="M0 140C80 122 200 150 300 130V164A16 16 0 0 1 284 180H16A16 16 0 0 1 0 164Z" fill="#EAF1FF"/><path d="M96 142V92H172V142Z" fill="#C8553D"/>${v[1] ? '<path d="M153 78V52H167V84Z" fill="#8D97B8"/>' : ''}<path d="M84 94L134 58L184 94Z" fill="#7A2E22"/><rect x="106" y="101" width="21" height="19" fill="${v[5] ? '#FFD84A' : '#2A2438'}"/><path d="M116.500 101V120M106 110.500H127" stroke="#7A2E22" stroke-width="2"/><rect x="142" y="106" width="21" height="36" fill="${v[7] ? '#3C7DE0' : '#5A2E1A'}"/><circle cx="158" cy="125" r="2" fill="#FFD84A"/><path d="M36 144V132H44V144Z" fill="#5A2E1A"/><path d="M40 60L62 100H52L70 134H10L28 100H18Z" fill="#2F9E6B"/>${v[4] ? star(40, 57, 10, '#FFD84A') : ''}${v[6] ? '<circle cx="34" cy="94" r="4.500" fill="#FF5A47"/><circle cx="50" cy="112" r="4.500" fill="#FFD84A"/><circle cx="28" cy="122" r="4.500" fill="#FF5A47"/>' : ''}<circle cx="230" cy="136" r="20" fill="#fff"/><circle cx="230" cy="104" r="14" fill="#fff"/><circle cx="225" cy="101" r="2" fill="#111"/><circle cx="235" cy="101" r="2" fill="#111"/><path d="M230 105L242 108L230 109Z" fill="#FF8A2A"/>${v[2] ? '<path d="M222 93V76H238V93Z" fill="#111A33"/><path d="M216 93H244" stroke="#111A33" stroke-width="5" stroke-linecap="round"/>' : ''}${v[3] ? '<path d="M217 118H243M238 119V132" stroke="#E0245E" stroke-width="7" stroke-linecap="round" fill="none"/>' : ''}${v[9] ? '<path d="M90 158H132M96 158V167M126 158V167M86 169H134C140 169 141 163 137 160" stroke="#C0392B" stroke-width="5" stroke-linecap="round" fill="none"/>' : ''}${extra}</svg>`;
+export default {
+  title: 'Zoek de verschillen',
+  make(r, level) {
+    const k = level === 3 ? 4 : 3, v = AT.map(() => r.int(0, 1)), diff = r.some(AT.map((_, i) => i), k).sort((a, b) => a - b);
+    return { piece: { v, k }, clue: { v: v.map((x, i) => (diff.includes(i) ? 1 - x : x)), k }, answer: diff };
+  },
+  piece(p, ui) {
+    let on = []; const svg = el(scene(p.v, '<g class="marks"></g>')), cnt = el('<div class="note"></div>'), go = main('Dit zijn ze');
+    const draw = () => { svg.querySelector('.marks').innerHTML = on.map((i) => `<circle cx="${AT[i][0]}" cy="${AT[i][1]}" r="20" fill="none" stroke="#5FD69A" stroke-width="5"/>`).join(''); cnt.textContent = `${on.length} van ${p.k} aangetikt. Tik op wat bij de ander anders is.`; };
+    svg.onclick = (e) => { const b = svg.getBoundingClientRect(), x = ((e.clientX - b.left) / b.width) * 300, y = ((e.clientY - b.top) / b.height) * 180, d = AT.map((a) => Math.hypot(a[0] - x, a[1] - y)), i = d.indexOf(Math.min(...d)); if (d[i] > 30) return; if (on.includes(i)) on = on.filter((q) => q !== i); else if (on.length < p.k) on.push(i); else ui.hint(`Kies er ${p.k}. Tik nog eens om er een weg te halen`); draw(); };
+    go.onclick = () => (on.length < p.k ? ui.hint(`Zoek er nog ${p.k - on.length}`) : ui.submit([...on].sort((a, b) => a - b)));
+    draw(); ui.root.append(svg, cnt, go);
+  },
+  clue: (c) => ({ ask: `Beschrijf jullie plaatjes. Er zijn ${c.k} verschillen!`, html: `<div class="mini-scene">${scene(c.v)}</div>` }),
+};
