@@ -31,7 +31,7 @@ export default {
     const gs = svg.querySelectorAll('.tap'), draw = () => { const f = flow(p.t, rot, p.s); gs.forEach((g, i) => { g.querySelector('.pr').style.transform = `rotate(${rot[i] * 90}deg)`; g.querySelector('.w').setAttribute('stroke', f.path.includes(i) ? c : '#10131F'); }); return f; };
     gs.forEach((g, i) => { g.onclick = () => { rot[i]++; draw(); }; });
     const go = main('Open de kraan'); go.onclick = () => { if (draw().exit < 0) ui.hint('Het koelwater komt nog nergens uit'); else ui.submit(rot); };
-    draw(); ui.root.append(svg, el(note('Tik op de buizen om ze te draaien.')), go);
+    draw(); ui.root.append(svg, el(note('Tik op de buizen om ze te draaien. <b>Welke uitgang heb je nodig?</b>')), go);
   },
   clue: (c) => ({ ask: 'Vraag: welke kleur heeft je koelwater?', html: tiles(c.rules, c.rules.length > 2 ? 1 : 2) }),
 };

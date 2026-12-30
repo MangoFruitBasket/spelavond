@@ -30,3 +30,6 @@ export function makeCodes(r, n, level) {
   for (const c of out) { let t = 0; while (seen.has(c.light + c.sign) && t++ < 8) c.sign = ss[(ss.indexOf(c.sign) + 1) % 8]; seen.add(c.light + c.sign); }
   return r.shuffle(out);
 }
+// For the defuser (only with an odd number of players)
+export const WIRES = { rood: '#F0503C', geel: '#FFD84A', blauw: '#5AA9FF', wit: '#FFFFFF', groen: '#4CCB84' };
+export const SHAPES = { rondje: '<circle cx="20" cy="20" r="14"/>', driehoek: '<path d="M20 4L37 34H3Z"/>', vierkant: '<rect x="6" y="6" width="28" height="28" rx="2"/>', kruis: '<path d="M14 4H26V14H36V26H26V36H14V26H4V14H14Z"/>' };

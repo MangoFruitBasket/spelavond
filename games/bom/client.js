@@ -1,5 +1,5 @@
 import { badge, boom, el, esc, icon, tone, wakeAudio } from './kit.js';
-import { codeName, LIGHTS } from './logic.js';
+import { codeName, LIGHTS, SHAPES, WIRES } from './logic.js';
 const Cap = (s) => s[0].toUpperCase() + s.slice(1);
 const fmt = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const load = (id) => import(`./puzzles/${id}.js`).then((m) => m.default);
@@ -56,7 +56,7 @@ export function start(app, api) {
   const menuBtn = () => (host() ? `<button class="menu" aria-label="Menu voor de spelleider">${icon('M12 5V5.1M12 12V12.1M12 19V19.1', 28)}</button>` : '');
   const bindMenu = () => { const m = $('.menu'); if (m) m.onclick = () => api.hostMenu(v.phase === 'play' ? [['Ronde opgeven', () => api.send({ do: 'giveup' })]] : []); };
 
-  const colors = () => v.segs.map((x) => (x.s ? '#5FD69A' : x.m ? '#F3F1E7' : '#4A5377'));
+  const colors = () => v.segs.map((x) => (x.s === 1 ? '#5FD69A' : x.s ? '#F4C95D' : x.m ? '#F3F1E7' : '#4A5377'));
   // Neutral screens have their own background
   const plain = (bg = '#171B2B') => { theme(null); document.documentElement.style.setProperty('--bg', bg); document.documentElement.style.setProperty('--dim', '#3A425F'); };
   function head() {
@@ -78,7 +78,7 @@ export function start(app, api) {
     const key = v.piece?.key || (v.code ? 'soon' : 'done'); if (key === pieceKey) return; pieceKey = key; clean();
     const root = $('.piece'); root.innerHTML = '';
     const w = $('.whobox');
-    if (!v.piece) { plain(); w.innerHTML = ''; root.append(el('<div class="center set" style="padding:20px 0"><h2>Jouw onderdeel is uit!</h2><p class="softt">Loop rond en help de anderen.</p></div>')); return; }
+    if (!v.piece) { plain(); w.innerHTML = ''; root.append(el(`<div class="center set" style="padding:20px 0"><h2>Jouw onderdeel is uit!</h2><p class="softt">${v.cutter ? `Help ${esc(v.cutter.name)} met de draden, en daarna de anderen.` : 'Loop rond en help de anderen.'}</p></div>`)); return; }
     const p = v.piece; theme(p.code); w.innerHTML = who(p.code, v.again);
     const z = await load(p.id); if (pieceKey !== key) return;
     stopPiece = z.piece(p.data, {
@@ -93,6 +93,32 @@ export function start(app, api) {
     if (!v.clue) { box.innerHTML = '<section class="clue ok"><div class="ch"><div><b class="t">Jouw hulp is gelukt!</b><p>Je hebt geen aanwijzing meer over.</p></div></div></section>'; return; }
     const c = v.clue, z = await load(c.id); if (clueKey !== key) return; box.innerHTML = ''; box.append(clueBox(c.code, z.clue(c.data))); fit(app);
   }
+  const shape = (s, w = 22) => `<svg width="${w}" height="${w}" viewBox="0 0 40 40" fill="currentColor" role="img" aria-label="${s}" style="flex:none">${SHAPES[s]}</svg>`;
+  // Solved a part: what to tell the defuser
+  let leadKey = null;
+  function lead() {
+    const box = $('.leadbox'), l = v.lead || [], k = JSON.stringify(l) + v.cutter?.name; if (!box || k === leadKey) return; leadKey = k;
+    box.innerHTML = l.map((x) => `<section class="lead"><div class="ch">${badge(LIGHTS[x.code.light], x.code.sign, 40)}<div><b class="t">Ga naar ${esc(v.cutter.name)} met ${codeName(x.code)}</b><p>Vraag het teken, zeg het nummer.</p></div></div><div class="keysn">${x.keys.map(([s, n]) => `<div class="tile">${shape(s, 24)}<b>${n}</b></div>`).join('')}</div></section>`).join('');
+    fit(app);
+  }
+  // The defuser: open the covers, ask around, cut the wires
+  const loose = new Map(); let sel = null, bombKey = null;
+  function defuse() {
+    const root = $('.piece'), ps = v.bomb.parts, isOpen = (x) => (loose.get(x.key) || 0) >= 4, k = v.round + ps.map((x) => `${x.key}${x.solved}${x.cut}${loose.get(x.key) || 0}`).join() + sel; if (k === bombKey) return; bombKey = k;
+    if (pieceKey !== 'bomb') { pieceKey = 'bomb'; clean(); plain(); root.innerHTML = '<div class="defuse"></div>'; root.style.justifyContent = 'flex-start'; $('.whobox').innerHTML = ''; }
+    const pickNext = () => (ps.find((x) => !x.cut && x.solved) || ps.find((x) => !x.cut && !isOpen(x)) || ps.find((x) => !x.cut))?.key;
+    let x = ps.find((y) => y.key === sel); if (!x || x.cut) { sel = pickNext(); x = ps.find((y) => y.key === sel); }
+    if (!x) return;
+    const n = loose.get(x.key) || 0, box = root.querySelector('.defuse'), order = [...x.screws].sort((a, b) => a - b), name = codeName(x.code);
+    const wire = (w) => `<button class="cutw" data-w="${w}" ${x.solved ? '' : 'disabled'} aria-label="Knip ${w}"><svg viewBox="0 0 60 84" fill="none" aria-hidden="true"><path d="M30 8C44 30 16 54 30 76" stroke="${WIRES[w]}" stroke-width="13"/><rect x="17" y="0" width="26" height="15" rx="4" fill="#8D97B8"/><rect x="17" y="69" width="26" height="15" rx="4" fill="#8D97B8"/></svg><span>${w}</span></button>`;
+    box.innerHTML = `<div class="mod"><div class="ch">${badge(LIGHTS[x.code.light], x.code.sign, 42)}<div><b class="t">${Cap(name)}</b><p>${n < 4 ? 'Draai de schroeven los, van laag naar hoog.' : x.solved ? 'Zeg het teken, vraag het nummer, en knip!' : 'Dit teken hoort erbij. De draden zitten nog op slot.'}</p></div>${n < 4 ? '' : `<div class="teken">${shape(x.shape, 38)}</div>`}</div>
+${n < 4 ? `<div class="screws">${x.screws.map((s) => `<button data-n="${s}" class="${order.indexOf(s) < n ? 'los' : ''}" aria-label="Schroef ${s}"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="28" fill="#8D97B8"/><circle cx="30" cy="30" r="23" fill="#C3CAE0"/><path d="M10 30H50" stroke="#8D97B8" stroke-width="5"/></svg><b>${s}</b></button>`).join('')}</div>` : `<div class="cutws ${x.solved ? '' : 'dicht'}">${x.wires.map(wire).join('')}</div>`}</div>
+<div class="tabel"><p>Dit nummer betekent deze draad:</p><div style="grid-template-columns:repeat(${v.bomb.table.length},1fr)">${v.bomb.table.map(([c, ns]) => `<div class="tile"><i style="background:${WIRES[c]}"></i><span>${c}</span><b>${ns.join(' ')}</b></div>`).join('')}</div></div>
+<div class="parts">${ps.map((y) => `<button data-k="${y.key}" class="${y.cut ? 'klaar' : y.solved ? 'nu' : ''} ${y.key === sel ? 'sel' : ''}" ${y.cut ? 'disabled' : ''}>${badge(LIGHTS[y.code.light], y.code.sign, 32)}<span>${codeName(y.code).replace(/^(de|het) /, '')}<small>${y.cut ? 'draad is door' : y.solved ? 'klaar om te knippen' : isOpen(y) ? 'schroeven los' : 'zit nog dicht'}</small></span>${!y.cut && isOpen(y) ? shape(y.shape, 18) : ''}</button>`).join('')}</div>`;
+    box.querySelectorAll('[data-k]').forEach((b) => { b.onclick = () => { sel = b.dataset.k; defuse(); scrollTo({ top: 0, behavior: 'smooth' }); }; });
+    box.querySelectorAll('[data-n]').forEach((b) => { b.onclick = () => { const s = +b.dataset.n; if (order.indexOf(s) < n) return; if (s === order[n]) { loose.set(x.key, n + 1); tone(500 + n * 120, 700 + n * 120, 0, 0.1, 'triangle', 0.25); buzz(20); } else { loose.set(x.key, 0); tone(160, 110, 0, 0.2, 'square', 0.2); api.toast('Verkeerde volgorde, begin opnieuw'); } defuse(); }; });
+    box.querySelectorAll('[data-w]').forEach((b) => { b.onclick = async () => { const o = await api.send({ do: 'cut', key: x.key, wire: b.dataset.w }); if (o?.wait) lock(o.wait); if (o?.good) { tone(1200, 300, 0, 0.12, 'square', 0.25); tone(880, 880, 0.15, 0.25, 'triangle', 0.3); buzz(60); } }; });
+  }
   const wait = (t) => `<p class="softt">${t}</p>`;
   function hostButtons(list) { return host() ? list.map(([l, d, k]) => `<button class="${k || 'b1'}" data-do="${d}">${l}</button>`).join('') : wait('De spelleider gaat zo verder.'); }
   const bindDo = () => app.querySelectorAll('[data-do]').forEach((b) => { b.onclick = () => (b.dataset.do === 'stop' ? api.act('stop') : api.send({ do: b.dataset.do })); });
@@ -103,6 +129,7 @@ export function start(app, api) {
       const wire = (c) => `<svg viewBox="0 0 306 40" fill="none" aria-hidden="true"><path d="M24 20C100 1 200 39 282 20" stroke="${c}" stroke-width="11"/><rect x="10" y="8" width="24" height="24" rx="6" fill="#8D97B8"/><rect x="272" y="8" width="24" height="24" rx="6" fill="#8D97B8"/></svg>`;
       const uitleg = () => {
         app.innerHTML = `<main class="screen uitleg"><div class="ut"><h1>Zo werkt het</h1>${bomb(Array(8).fill('#4A5377'))}</div>
+${v.cutter ? `<section><h2><i style="background:#5FD69A">!</i>${v.cutter.me ? 'Jij bent de ontmantelaar!' : `${esc(v.cutter.name)} is de ontmantelaar`}</h2><div class="vb3"><p>${v.cutter.me ? 'Jij krijgt de bom zelf. Draai alvast de schroeven los. Is een onderdeel opgelost? Zeg jouw teken, krijg een nummer terug en knip de goede draad.' : `Onderdeel opgelost? Ga naar ${esc(v.cutter.name)}, vraag het teken en zeg welk nummer erbij hoort. Dan kan de draad door.`}</p></div></section>` : ''}
 <section><h2><i style="background:#6FB4FF">1</i>Bovenaan: hier heb jij hulp bij nodig</h2><div class="vb1"><div class="who">${badge(LIGHTS.blauw, 'druppel', 38)}<b>De blauwe druppel</b></div><div class="vw">${wire('#F0503C')}${wire('#FFD84A')}${wire('#F0503C')}</div><p>Welke draad knip je? Een ander weet het!</p></div></section>
 <section><h2><i style="background:#F4C95D">2</i>Onderaan: hiermee help jij een ander</h2><div class="clue"><div class="who">${badge(LIGHTS.rood, 'ster', 38)}<b>Help de rode ster</b></div><p>Vraag: hoeveel piepjes hoor je?</p><div class="tiles lines" style="grid-template-columns:1fr"><div class="tile"><b>1 of 2</b><span>Tik net zo vaak</span></div><div class="tile"><b>3 of 4</b><span>Houd de knop vast</span></div></div></div></section>
 <p class="note">Roep dus: “Wie heeft de rode ster?” Maar laat je scherm niet zien.</p><div class="onder"><button class="b1 ok">${v.iRead ? 'Terug' : 'Klaar, gelezen. Start!'}</button></div></main>`;
@@ -118,11 +145,11 @@ export function start(app, api) {
     },
     brief() {
       plain();
-      app.innerHTML = `<main class="screen center">${v.rounds > 1 ? `<p class="softt">Bom ${v.round} van ${v.rounds}</p>` : ''}<h1>${['', 'De lont is aan!', 'Deze is lastiger', 'De gevaarlijkste bom'][v.level]}</h1><div class="bigbomb">${bomb(Array(v.total).fill('#4A5377'))}</div><div class="count"></div>${v.level === 3 ? '<p class="softt">Let op: kleuren komen nu vaker voor. Noem ook het teken!</p>' : '<p class="softt">Vraag rond, en laat je scherm niet zien.</p>'}</main>`; burn($('.bomb'), 1);
+      app.innerHTML = `<main class="screen center">${v.rounds > 1 ? `<p class="softt">Bom ${v.round} van ${v.rounds}</p>` : ''}<h1>${['', 'De lont is aan!', 'Deze is lastiger', 'De gevaarlijkste bom'][v.level]}</h1><div class="bigbomb">${bomb(Array(v.total).fill('#4A5377'))}</div><div class="count"></div>${v.cutter ? `<p class="rol">${v.cutter.me ? 'Jij bent de ontmantelaar!' : `${esc(v.cutter.name)} is de ontmantelaar`}</p>` : ''}${v.level === 3 ? '<p class="softt">Let op: kleuren komen nu vaker voor. Noem ook het teken!</p>' : '<p class="softt">Vraag rond, en laat je scherm niet zien.</p>'}</main>`; burn($('.bomb'), 1);
     },
     play() {
-      app.innerHTML = `<main class="screen"><header class="top"><div class="bombbox"></div><div class="st"><b></b><span></span></div><div class="time" role="timer"></div>${menuBtn()}</header><div class="whobox"></div><section class="piece"></section><div class="cluebox"></div></main>`;
-      pieceKey = clueKey = null; bindMenu();
+      app.innerHTML = `<main class="screen"><header class="top"><div class="bombbox"></div><div class="st"><b></b><span></span></div><div class="time" role="timer"></div>${menuBtn()}</header><div class="leadbox"></div><div class="whobox"></div><section class="piece"></section><div class="cluebox"></div></main>`;
+      pieceKey = clueKey = leadKey = bombKey = sel = null; bindMenu();
       if (!v.inTeam) { $('.piece').append(el('<div class="center set"><h2>Deze ronde is al bezig</h2><p class="softt">Je doet mee vanaf de volgende.</p></div>')); }
     },
     unlock() {
@@ -155,9 +182,9 @@ export function start(app, api) {
   return {
     update(nv, av) {
       v = nv; all = av; at = performance.now();
-      const id = `${v.phase}${v.round}${host()}${v.inTeam}`; if (id !== phase) { phase = id; clean(); document.querySelector('dialog')?.remove(); screens[v.phase](); scrollTo(0, 0); }
+      const id = `${v.phase}${v.round}${host()}${v.inTeam}${v.phase === 'read' ? v.cutter?.name : ''}`; if (id !== phase) { phase = id; clean(); document.querySelector('dialog')?.remove(); screens[v.phase](); scrollTo(0, 0); }
       if (v.phase === 'read') redraw();
-      if (v.phase === 'play') { head(); if (v.inTeam) { piece(); clue(); } }
+      if (v.phase === 'play') { head(); if (v.cutter?.me && v.bomb) defuse(); else if (v.inTeam) { if (pieceKey === 'bomb') pieceKey = null; lead(); piece(); clue(); } }
       if (v.phase === 'unlock') { $('.hn').textContent = `${v.hold.n} van ${v.hold.of} duimen`; $('.hw').textContent = v.hold.waiting.length ? `Wachten op ${v.hold.waiting.join(', ')}` : 'Vasthouden…'; const s = $('.hs'); if (host() && v.hold.skip && !s.firstChild) { s.innerHTML = '<button class="b2 txt" data-do="skip">Knip hem door zonder te wachten</button>'; bindDo(); } }
       if (evN === null) evN = v.event?.n ?? 0;
       else if (v.event && v.event.n > evN) { evN = v.event.n; api.toast(v.event.text, v.event.kind); if (v.event.kind === 'bad') { tone(200, 90, 0, 0.4, 'sawtooth', 0.22); buzz(v.event.by === all.me.id ? 250 : 60); } }

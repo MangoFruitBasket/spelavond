@@ -11,6 +11,6 @@ export default {
       return { piece: { v: a, star }, clue: { v: b, star }, answer: full[star] };
     }
   },
-  piece(p, ui) { ui.root.append(el(board(p.v, p.star)), el(note('Elke rij, elke kolom en elk blok heeft 1, 2, 3 en 4. Wat hoort op de ster?'))); choices(ui.root, ui, [1, 2, 3, 4]); },
-  clue: (c) => ({ ask: 'Jullie hebben elk de helft. Wat hoort op de ster?', side: board(c.v, c.star) }),
+  piece(p, ui) { ui.root.append(el(board(p.v, p.star)), el(note('<b>Dit is de helft. Iemand anders heeft de andere helft!</b> Elke rij, kolom en elk blok heeft 1, 2, 3 en 4. Wat hoort op de ster?'))); choices(ui.root, ui, [1, 2, 3, 4]); },
+  clue: (c) => ({ ask: 'Jij hebt de ene helft, de ander de andere. Wat hoort op de ster?', side: board(c.v, c.star) }),
 };

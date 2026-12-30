@@ -14,27 +14,39 @@ class Bot {
 }
 const until = async (f, t = 9000, w = '') => { const s = Date.now(); while (!f()) { if (Date.now() - s > t) throw Error('timeout ' + w); await nap(15); } };
 const ok = (c, m) => { if (!c) throw Error('FAILED: ' + m); };
+// The defuser and a solver talk: shape there, number back, then the wire
+async function cutAll(bots) {
+  const c = bots.find((b) => b.v.game?.bomb); if (!c) return;
+  for (const x of c.v.game.bomb.parts.filter((y) => y.solved && !y.cut)) {
+    const b = bots.find((y) => y.v.game.lead?.some((l) => l.code.light + l.code.sign === x.code.light + x.code.sign)); ok(b && b !== c, 'solver has the numbers');
+    const num = b.v.game.lead.find((l) => l.code.light + l.code.sign === x.code.light + x.code.sign).keys.find((k) => k[0] === x.shape)[1], wire = c.v.game.bomb.table.find((q) => q[1].includes(num))[0];
+    const o = await c.g({ do: 'cut', key: x.key, wire }); ok(o.good, 'wire refused ' + JSON.stringify(o)); await nap(5);
+  }
+}
 async function solveAll(bots, limit = 99) {
   for (let k = 0; k < limit; k++) {
-    const live = bots.filter((b) => b.v.game?.piece); if (!live.length || live[0].v.game.phase !== 'play') return;
+    const live = bots.filter((b) => b.v.game?.piece); await cutAll(bots); if (!live.length || live[0].v.game.phase !== 'play') return;
     for (const b of live) { const p = b.v.game.piece, h = bots.find((x) => x.v.game?.clue?.key === p.key); if (!h) continue; ok(h !== b, 'player holds own rule'); const r = await b.g({ do: 'answer', key: p.key, value: answer(p.id, p.data, h.v.game.clue.data) }); ok(r.good, `answer refused: ${p.id} ${JSON.stringify(r)}`); await nap(5); }
     await nap(20);
   }
 }
 let code = 0;
 try {
-  for (const n of [2, 3, 4, 5, 8, 11, 15]) {
+  for (const n of [2, 3, 4, 5, 7, 8, 11, 15]) {
     const bots = []; for (let i = 0; i < n; i++) bots.push(await new Bot('Robot ' + (i + 1)).join());
     const H = bots[0]; ok(H.v.me.host, 'first is host'); if (n === 15) ok((await post('/api/join', { name: 'Te veel' })).error, 'max 15');
     ok((await bots[1].act('pick', { game: 'bom' })) && H.v.picked === null, 'only host picks');
     await H.act('pick', { game: 'bom' }); await H.act('set', { id: 'rounds', value: 3 }); await H.act('start');
     await until(() => bots.every((b) => b.v.game?.phase === 'read'), 3000, 'instructions'); for (const b of bots.slice(1)) await b.g({ do: 'ready' }); await nap(150); ok(H.v.game.phase === 'read' && H.v.game.ready.filter((x) => x.ok).length === n - 1, 'waits for everyone'); await H.g({ do: 'ready' });
+    let seen = new Set();
     for (let round = 1; round <= 3; round++) {
-      await until(() => bots.every((b) => b.v.game?.phase === 'play' && b.v.game.round === round && b.v.game.piece), 9000, `play ${n}/${round}`);
-      ok(!JSON.stringify(H.v.game).includes('answer'), 'answer leaked'); ok(new Set(bots.map((b) => b.v.game.piece.code.light + b.v.game.piece.code.sign)).size === n, 'code names unique'); ok(new Set(bots.map((b) => b.v.game.piece.id)).size === n, 'puzzles unique');
-      { const next = (b) => bots.find((x) => x.v.game.clue.key === b.v.game.piece.key); let b = H, k = 0; do { b = next(b); k++; } while (b && b !== H && k < 99); ok(k === n, `helping goes round everyone (${k} of ${n})`); }
-      if (round === 2) { const m = H.v.game.maxM; for (let i = 0; i < m; i++) { const b = bots[i % n]; if (i >= n) await nap(330); const r = await b.g({ do: 'answer', key: b.v.game.piece.key, value: 'fout' }); ok(r.good === false, 'wrong counted'); if (i === 0) ok((await b.g({ do: 'answer', key: b.v.game.piece.key, value: 'fout' })).wait, 'locked'); await nap(5); } await until(() => H.v.game.phase === 'fail', 3000, 'fail'); await H.g({ do: 'retry' }); await until(() => H.v.game.phase === 'play' && H.v.game.mistakes === 0, 9000, 'retry'); await nap(50); }
-      if (round === 3 && n >= 5) { const x = bots.pop(); x.quit(); await nap(80); const g = H.v.players.find((p) => p.name === x.name); ok(!g.on, 'seen as offline'); await H.act('kick', { id: g.id }); await nap(50); n >= 5 && ok(H.v.game.done >= 1, 'pieces of missing player are released'); }
+      await until(() => bots.every((b) => b.v.game?.phase === 'play' && b.v.game.round === round && (b.v.game.piece || b.v.game.bomb)), 9000, `play ${n}/${round}`);
+      let crew = bots.filter((b) => b.v.game.piece); const cut = bots.filter((b) => b.v.game.bomb), w = crew.length;
+      ok(cut.length === n % 2 && w === n - (n % 2), 'a defuser only with an odd number'); if (cut[0]) { ok(n < 5 || !seen.has(cut[0]), 'someone else defuses each time'); seen.add(cut[0]); ok(!JSON.stringify(cut[0].v.game).includes('right'), 'wire leaked'); ok((await cut[0].g({ do: 'cut', key: cut[0].v.game.bomb.parts[0].key, wire: 'rood' })).late, 'wires locked until solved'); }
+      ok(!bots.some((b) => /"(answer|right)"/.test(JSON.stringify(b.v.game))), 'answer leaked'); ok(new Set(crew.map((b) => b.v.game.piece.code.light + b.v.game.piece.code.sign)).size === w, 'code names unique'); ok(new Set(crew.map((b) => b.v.game.piece.id)).size === w, 'puzzles unique');
+      { const S = crew[0], next = (b) => crew.find((x) => x.v.game.clue.key === b.v.game.piece.key); let b = S, k = 0; do { b = next(b); k++; } while (b && b !== S && k < 99); ok(k === w, `helping goes round everyone (${k} of ${w})`); }
+      if (round === 2) { const m = H.v.game.maxM; for (let i = 0; i < m; i++) { const b = crew[i % w]; if (i >= w) await nap(330); const r = await b.g({ do: 'answer', key: b.v.game.piece.key, value: 'fout' }); ok(r.good === false, 'wrong counted'); if (i === 0) ok((await b.g({ do: 'answer', key: b.v.game.piece.key, value: 'fout' })).wait, 'locked'); await nap(5); } await until(() => H.v.game.phase === 'fail', 3000, 'fail'); await H.g({ do: 'retry' }); await until(() => H.v.game.phase === 'play' && H.v.game.mistakes === 0, 9000, 'retry'); await nap(50); }
+      if (round === 3 && n >= 5) { const x = bots.pop(); x.wasCutter = !!x.v.game.bomb; x.quit(); await nap(80); const g = H.v.players.find((p) => p.name === x.name); ok(!g.on, 'seen as offline'); await H.act('kick', { id: g.id }); await nap(50); n >= 5 && ok(H.v.game.done >= 1 || !H.v.players.length || x.wasCutter, 'pieces of missing player are released'); }
       await solveAll(bots); await until(() => bots.every((b) => b.v.game.phase === 'unlock'), 3000, `unlock ${n}/${round}`);
       for (const b of bots.slice(1)) await b.g({ do: 'hold', on: true }); await nap(350); ok(H.v.game.phase === 'unlock', 'opens only when everyone holds'); await H.g({ do: 'hold', on: true }); await until(() => bots.every((b) => b.v.game.phase === 'open'), 3000, 'open'); await H.g({ do: 'next' });
     }
