@@ -84,3 +84,7 @@ It then shows up on the game picker. `games/bom` is the working example.
 ## Host code
 
 The host can set a fixed code in the lobby ("Mijn spelleiderscode instellen"). Anyone who types it when joining, or under "Spelleider worden", is the host, from anywhere. It is kept in `data/host.txt`; delete that file and restart if you forgot it.
+
+## Own photos and videos
+
+The host picks a game and adds them from a phone under "Eigen foto of video". They are kept in `media/` on the server, never on GitHub. A game lists its places in `media: [{ id, label }]`.

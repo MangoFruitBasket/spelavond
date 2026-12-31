@@ -62,12 +62,34 @@ function lobby() {
   $('.people').innerHTML = people(); bindPeople(app);
 }
 function setup(g) {
-  if (screen('setup' + g.id, `<main class="screen"><h1>${esc(g.name)}</h1><div class="sets set" style="gap:18px"></div><h2 class="cnt"></h2><ul class="people"></ul><div class="grow"></div><button class="b1 go">Start</button><button class="link back">Ander spel kiezen</button></main>`)) { $('.go').onclick = () => act('start'); $('.back').onclick = () => act('pick', { game: null }); }
+  if (screen('setup' + g.id, `<main class="screen"><h1>${esc(g.name)}</h1><div class="sets set" style="gap:18px"></div><h2 class="cnt"></h2><ul class="people"></ul>${g.media ? '<h2>Eigen foto of video</h2><div class="meds set"></div>' : ''}<div class="grow"></div><button class="b1 go">Start</button><button class="link back">Ander spel kiezen</button></main>`)) { $('.go').onclick = () => act('start'); $('.back').onclick = () => act('pick', { game: null }); }
   $('.sets').innerHTML = g.settings.map((s) => `<div class="set"><span>${esc(s.label)}</span>${s.type === 'number' ? `<div class="numb"><button class="b2" data-s="${s.id}" data-n="${view.settings[s.id] - 1}" aria-label="Minder">−</button><b>${view.settings[s.id]}</b><button class="b2" data-s="${s.id}" data-n="${view.settings[s.id] + 1}" aria-label="Meer">+</button></div>` : `<div class="seg">${s.options.map((o) => `<button data-s="${s.id}" data-v="${o.v}" class="${view.settings[s.id] === o.v ? 'on' : ''}" aria-pressed="${view.settings[s.id] === o.v}">${esc(o.label)}</button>`).join('')}</div>`}</div>`).join('');
   $('.sets').querySelectorAll('[data-s]').forEach((b) => { b.onclick = () => act('set', { id: b.dataset.s, value: b.dataset.v ?? +b.dataset.n }); });
+  if (g.media) {
+    $('.meds').innerHTML = g.media.map((x) => `<div class="med">${x.file ? (x.file.video ? `<video src="${x.file.url}#t=0.1" muted playsinline preload="metadata"></video>` : `<img src="${x.file.url}" alt="">`) : '<i></i>'}<span>${esc(x.label)}</span><button class="b2" data-up="${x.id}">${x.file ? 'Wijzig' : 'Kies'}</button>${x.file ? `<button class="link" data-un="${x.id}">Weg</button>` : ''}</div>`).join('');
+    $('.meds').querySelectorAll('[data-up]').forEach((b) => { b.onclick = () => sendMedia(b.dataset.up); });
+    $('.meds').querySelectorAll('[data-un]').forEach((b) => { b.onclick = () => { if (confirm('Deze foto of video weghalen?')) act('unmedia', { slot: b.dataset.un }); }; });
+  }
   const n = view.players.filter((p) => p.on).length;
   $('.cnt').textContent = `${n} ${n === 1 ? 'speler' : 'spelers'}`; $('.people').innerHTML = people(); bindPeople(app);
   $('.go').disabled = n < g.min; $('.go').textContent = n < g.min ? `Nog ${g.min - n} speler${g.min - n > 1 ? 's' : ''} nodig` : 'Start';
+}
+// Photos are made smaller first (that also drops the location stored in them); videos go as they are
+function sendMedia(slot) {
+  const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*,video/*'; i.hidden = true; document.body.append(i);
+  i.oncancel = () => i.remove();
+  i.onchange = async () => {
+    let f = i.files[0]; i.remove(); if (!f) return;
+    try {
+      if (f.type.startsWith('image/')) { const b = await createImageBitmap(f), k = Math.min(1, 1600 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); f = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.88)); }
+    } catch { return toast('Deze foto kan niet, probeer een andere', 'bad'); }
+    const x = new XMLHttpRequest(); x.open('POST', `/api/media?slot=${slot}&token=${encodeURIComponent(mem.token)}`); x.setRequestHeader('Content-Type', f.type);
+    x.upload.onprogress = (e) => toast(`Versturen… ${Math.round(e.loaded / e.total * 100)}%`);
+    x.onerror = () => toast('Versturen is niet gelukt', 'bad');
+    x.onload = () => { let o = {}; try { o = JSON.parse(x.responseText); } catch {} o.ok ? toast('Opgeslagen') : toast(o.error || 'Versturen is niet gelukt', 'bad'); };
+    x.send(f);
+  };
+  i.click();
 }
 async function render() {
   if (view.stage !== 'game') { if (clientId) { client?.leave?.(); client = null; clientId = ''; shown = ''; } document.querySelector('dialog')?.remove(); return lobby(); }

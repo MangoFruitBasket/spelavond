@@ -188,3 +188,4 @@ dialog .in{display:flex;flex-direction:column;gap:12px}
 .parts .nu{background:var(--gold);color:var(--ink)}.parts .nu small{color:var(--ink)}.parts .klaar{background:#1F5A41}.parts .sel{box-shadow:0 0 0 3px #F3F1E7}
 .vb3{padding:10px 14px;border-radius:18px;background:#1F5A41}.vb3 p{font-size:16px}.rol{font-weight:700;font-size:20px;color:#5FD69A}
 .set[hidden]{display:none}
+.med{display:flex;align-items:center;gap:12px}.med img,.med video,.med i{width:64px;height:48px;border-radius:10px;object-fit:cover;background:#0B1022;flex:none}.med span{flex:1;line-height:1.25}.med .b2{width:auto;min-height:46px;padding:0 16px;font-size:18px}.med .link{padding:6px;margin:0}

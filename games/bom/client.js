@@ -174,7 +174,8 @@ ${v.cutter ? `<section><h2><i style="background:#5FD69A">!</i>${v.cutter.me ? 'J
     },
     end() {
       plain();
-      app.innerHTML = `<main class="screen center"><h1>${v.wins >= v.rounds ? 'Alle bommen onschadelijk!' : v.wins ? `${v.wins} van de ${v.rounds} bommen onschadelijk` : 'De bom heeft gewonnen'}</h1><div class="awards">${v.awards.map(([a, n, s]) => `<div class="award"><div><span>${a}</span><b>${esc(n)}</b></div><span>${esc(s)}</span></div>`).join('')}</div>${host() ? '<button class="b1" data-do="stop">Terug naar de spellen</button>' : wait('De spelleider kiest zo het volgende spel.')}</main>`; bindDo();
+      app.innerHTML = `<main class="screen center"><h1>${v.wins >= v.rounds ? 'Alle bommen onschadelijk!' : v.wins ? `${v.wins} van de ${v.rounds} bommen onschadelijk` : 'De bom heeft gewonnen'}</h1><div class="slot" style="width:100%"></div><div class="awards">${v.awards.map(([a, n, s]) => `<div class="award"><div><span>${a}</span><b>${esc(n)}</b></div><span>${esc(s)}</span></div>`).join('')}</div>${host() ? '<button class="b1" data-do="stop">Terug naar de spellen</button>' : wait('De spelleider kiest zo het volgende spel.')}</main>`; bindDo();
+      if (v.wins >= v.rounds && v.media.alles) $('.slot').append(stage(true, v.media.alles));
     },
   };
   const refit = () => fit(app);

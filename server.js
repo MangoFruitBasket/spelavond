@@ -1,4 +1,5 @@
 // Spelavond: small party game server. No dependencies, just Node 20+.
+import { pipeline } from 'node:stream/promises';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -75,7 +76,7 @@ function viewFor(p) {
     hostOnline: list().some((x) => x.id === hostId && online(x)),
     players: list().map((x) => ({ id: x.id, name: x.name, on: online(x), host: x.id === hostId })),
     stage, picked, max: MAX_PLAYERS, version: VERSION, code: CODE, hasHostCode: !!hostCode, gameNo,
-    games: [...games.values()].map((g) => ({ id: g.id, name: g.name, desc: g.desc, min: g.min, max: g.max, color: g.color, settings: g.settings || [] })),
+    games: [...games.values()].map((g) => ({ id: g.id, name: g.name, desc: g.desc, min: g.min, max: g.max, color: g.color, settings: g.settings || [], ...(p.id === hostId && stage === 'lobby' && g.media && { media: g.media.map((x) => ({ ...x, file: mediaFor(x.id) })) }) })),
     settings: picked ? settings[picked] : null,
     game: stage === 'game' ? current.view(p) : null,
   };
@@ -98,6 +99,26 @@ function mediaFor(prefix) {
     return { url: `/media/${encodeURIComponent(f)}?v=${m}`, video: /\.(mp4|webm|mov)$/i.test(f) };
   } catch {}
   return null;
+}
+// The host's own photos and videos, sent from a phone to your own media folder. The random part keeps the address unguessable.
+const KINDS = { 'image/jpeg': 'jpg', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' }, MAX_MEDIA = 300e6;
+const slotOf = (id) => [...games.values()].flatMap((g) => g.media || []).find((x) => x.id === id);
+const clearSlot = (id, keep) => { for (const f of fs.readdirSync(MEDIA[0])) if (f.toLowerCase().startsWith(id + '.') && f !== keep) fs.rmSync(path.join(MEDIA[0], f), { force: true }); };
+async function upload(req, res, url) {
+  const pl = players.get(url.searchParams.get('token')), slot = slotOf(url.searchParams.get('slot')), ext = KINDS[String(req.headers['content-type']).split(';')[0]];
+  const no = (code, error) => { req.resume(); json(res, code, { error }); };
+  if (!pl || pl.id !== hostId) return no(403, 'Alleen de spelleider kan dit');
+  if (!slot || !ext) return no(400, 'Dit bestand kan niet, kies een foto of video');
+  if (Number(req.headers['content-length']) > MAX_MEDIA) return no(413, 'Dit bestand is te groot');
+  fs.mkdirSync(MEDIA[0], { recursive: true });
+  const name = `${slot.id}.${crypto.randomBytes(8).toString('hex')}.${ext}`, tmp = path.join(MEDIA[0], `upload-${crypto.randomUUID()}.part`);
+  let size = 0;
+  try {
+    await pipeline(req, async function* (src) { for await (const c of src) { size += c.length; if (size > MAX_MEDIA) throw Error('too big'); yield c; } }, fs.createWriteStream(tmp));
+    if (!size) throw Error('empty');
+    fs.renameSync(tmp, path.join(MEDIA[0], name)); clearSlot(slot.id, name);
+  } catch (e) { fs.rmSync(tmp, { force: true }); console.error('Upload failed:', e.message); if (!res.destroyed) json(res, 500, { error: 'Opslaan is niet gelukt' }); return; }
+  changed(); json(res, 200, { ok: true });
 }
 function endGame() { current?.stop?.(); current = null; stage = 'lobby'; }
 function dropPlayer(p) {
@@ -145,6 +166,7 @@ const actions = {
     }
     hostId = p.id;
   },
+  unmedia(p, m) { if (p.id === hostId && slotOf(m.slot)) clearSlot(m.slot); },
   hostcode(p, m, ip) {
     if (p.id !== hostId) return { error: 'Alleen de spelleider kan dit' };
     if (hostCode) { if (tooMany(ip)) return { error: TOO_MANY }; if (!isHostCode(m.old)) { guessed(ip); return { error: 'Je oude code klopt niet' }; } }
@@ -213,6 +235,7 @@ const server = http.createServer(async (req, res) => {
       changed();
       return json(res, 200, out || { ok: true });
     }
+    if (req.method === 'POST' && p === '/api/media') return await upload(req, res, url);
     if (p === '/api/events') {
       const pl = players.get(url.searchParams.get('token'));
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', Connection: 'keep-alive' });

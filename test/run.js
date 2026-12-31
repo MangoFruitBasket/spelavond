@@ -1,8 +1,11 @@
 // Plays complete games with robots over the real network API.   node test/run.js
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { run, answer } from './puzzles.js';
 if (!run()) process.exit(1);
-const PORT = 20270, B = `http://127.0.0.1:${PORT}`, srv = spawn(process.execPath, ['server.js'], { cwd: new URL('..', import.meta.url).pathname, env: { ...process.env, PORT, DATA_DIR: '', FAST: '1' }, stdio: ['ignore', 'ignore', 'inherit'] });
+const PORT = 20270, B = `http://127.0.0.1:${PORT}`, srv = spawn(process.execPath, ['server.js'], { cwd: new URL('..', import.meta.url).pathname, env: { ...process.env, PORT, DATA_DIR: '', MEDIA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'spel-')), FAST: '1' }, stdio: ['ignore', 'ignore', 'inherit'] });
 const nap = (ms) => new Promise((r) => setTimeout(r, ms)), post = (p, d) => fetch(B + p, { method: 'POST', body: JSON.stringify(d) }).then((r) => r.json());
 for (let i = 0; i < 50; i++) { try { await fetch(B); break; } catch { await nap(100); } }
 class Bot {
@@ -63,6 +66,9 @@ try {
     ok((await post('/api/act', { token: g.token, type: 'takeover' })).error && h.v.me.host, 'no takeover without the code');
     const t2 = (await out({ name: 'Siebe', code: 'BAAS99' })).token; await nap(40); ok(t2 && !h.v.me.host && h.v.players.find((x) => x.name === 'Siebe').host, 'host code from outside makes you host');
     await h.act('takeover', { code: 'baas99' }); await nap(40); ok(h.v.me.host, 'takeover with the code'); ok((await out({ name: 'siebe', code: 'baas99' })).token === t2, 'same seat as the lost tab'); await nap(40); ok(!h.v.me.host, 'and host again'); ok(!JSON.stringify(h.v).includes('BAAS99'), 'host code never sent');
+    const up = (token, slot, type = 'image/jpeg') => fetch(`${B}/api/media?slot=${slot}&token=${token}`, { method: 'POST', headers: { 'Content-Type': type }, body: 'x'.repeat(5000) }).then((r) => r.status), pic = () => h.v.games.find((x) => x.id === 'bom').media?.find((x) => x.id === 'bom-alles').file;
+    ok(await up(h.token, 'bom-alles') === 403, 'only the host can upload'); await h.act('takeover', { code: 'BAAS99' }); ok(await up(h.token, '../x') === 400 && await up(h.token, 'bom-alles', 'text/html') === 400, 'odd uploads refused');
+    ok(await up(h.token, 'bom-alles') === 200 && await up(h.token, 'bom-alles') === 200, 'upload works'); await nap(40); ok((await (await fetch(B + pic().url)).text()).length === 5000, 'upload is served'); await h.act('unmedia', { slot: 'bom-alles' }); await nap(40); ok(!pic(), 'upload removed');
     await post('/api/act', { token: t2, type: 'leave' }); await h.act('leave'); h.quit(); await post('/api/act', { token: g.token, type: 'leave' });
   }
   for (const p of ['/../server.js', '/media/../server.js', '/games/..%2f..%2fpackage.json', '/%2e%2e/server.js']) ok((await fetch(B + p)).status === 404, 'path ' + p);

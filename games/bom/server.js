@@ -18,6 +18,7 @@ const FAST = process.env.FAST ? 10 : 1, FUSE = 4000 / FAST, BRIEF = 6000 / FAST,
 
 export default {
   name: 'De Bom', desc: 'Maak samen de bom onschadelijk. Iedereen heeft een onderdeel, niemand weet alles.', color: '#FF8A5C', min: 2, max: 15,
+  media: [{ id: 'bom-alles', label: 'Alle bommen onschadelijk' }, { id: 'bom-uit', label: 'Eén bom onschadelijk' }, { id: 'bom-boem', label: 'De bom gaat af' }],
   settings: [
     { id: 'rounds', label: 'Aantal rondes', type: 'number', min: 1, max: 12, def: 4 },
     { id: 'level', label: 'Moeilijkheid', def: 'up', options: [{ v: 'up', label: 'Loopt op' }, { v: '1', label: 'Makkelijk' }, { v: '2', label: 'Normaal' }, { v: '3', label: 'Moeilijk' }] },
@@ -66,7 +67,7 @@ export default {
       }
       maxM = S.mistakes === 'auto' ? (N <= 4 ? 3 : N <= 9 ? 4 : 5) : Number(S.mistakes);
       const secs = S.time === 'auto' ? Math.round((105 + 45 * layers + 8 * N + (cutter ? 5 * pieces.length : 0)) * (level === 3 ? 0.9 : level === 1 ? 1.1 : 1)) : Number(S.time) * 60;
-      media = { open: ctx.media('bom-uit'), dicht: ctx.media('bom-boem') };
+      media = { open: ctx.media('bom-uit'), dicht: ctx.media('bom-boem'), alles: ctx.media('bom-alles') };
       dur = secs * 1000;
       if (briefed) light(BRIEF); else phase = 'read';
       ctx.changed();
