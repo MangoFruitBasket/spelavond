@@ -53,7 +53,7 @@ export function start(app, api) {
   const leftNow = () => Math.max(0, v.left - (v.phase === 'play' ? performance.now() - at : 0));
   const clean = () => { try { stopPiece?.(); } catch {} stopPiece = null; };
   const $ = (s) => app.querySelector(s), host = () => all.me.host;
-  const menuBtn = () => (host() ? `<button class="menu" aria-label="Menu voor de spelleider">${icon('M12 5V5.1M12 12V12.1M12 19V19.1', 28)}</button>` : '');
+  const menuBtn = () => `<button class="menu" aria-label="${host() ? 'Menu voor de spelleider' : 'Spelleider overnemen'}">${icon('M12 5V5.1M12 12V12.1M12 19V19.1', 28)}</button>`;
   const bindMenu = () => { const m = $('.menu'); if (m) m.onclick = () => api.hostMenu(v.phase === 'play' ? [['Ronde opgeven', () => api.send({ do: 'giveup' })]] : []); };
 
   const colors = () => v.segs.map((x) => (x.s === 1 ? '#5FD69A' : x.s ? '#F4C95D' : x.m ? '#F3F1E7' : '#4A5377'));
@@ -119,9 +119,9 @@ ${n < 4 ? `<div class="screws">${x.screws.map((s) => `<button data-n="${s}" clas
     box.querySelectorAll('[data-n]').forEach((b) => { b.onclick = () => { const s = +b.dataset.n; if (order.indexOf(s) < n) return; if (s === order[n]) { loose.set(x.key, n + 1); tone(500 + n * 120, 700 + n * 120, 0, 0.1, 'triangle', 0.25); buzz(20); } else { loose.set(x.key, 0); tone(160, 110, 0, 0.2, 'square', 0.2); api.toast('Verkeerde volgorde, begin opnieuw'); } defuse(); }; });
     box.querySelectorAll('[data-w]').forEach((b) => { b.onclick = async () => { const o = await api.send({ do: 'cut', key: x.key, wire: b.dataset.w }); if (o?.wait) lock(o.wait); if (o?.good) { tone(1200, 300, 0, 0.12, 'square', 0.25); tone(880, 880, 0.15, 0.25, 'triangle', 0.3); buzz(60); } }; });
   }
-  const wait = (t) => `<p class="softt">${t}</p>`;
+  const wait = (t) => `<p class="softt">${t}</p><button class="link" data-do="takeover">Spelleider overnemen</button>`;
   function hostButtons(list) { return host() ? list.map(([l, d, k]) => `<button class="${k || 'b1'}" data-do="${d}">${l}</button>`).join('') : wait('De spelleider gaat zo verder.'); }
-  const bindDo = () => app.querySelectorAll('[data-do]').forEach((b) => { b.onclick = () => (b.dataset.do === 'stop' ? api.act('stop') : api.send({ do: b.dataset.do })); });
+  const bindDo = () => app.querySelectorAll('[data-do]').forEach((b) => { b.onclick = () => (b.dataset.do === 'takeover' ? api.hostMenu() : b.dataset.do === 'stop' ? api.act('stop') : api.send({ do: b.dataset.do })); });
 
   const screens = {
     read() {

@@ -20,17 +20,17 @@ function connect() {
   es?.close(); last = Date.now();
   es = new EventSource('/api/events?token=' + encodeURIComponent(mem.token));
   es.addEventListener('hi', () => { last = Date.now(); });
-  es.onmessage = (e) => { last = Date.now(); document.getElementById('offline').hidden = true; const v = JSON.parse(e.data); if (v.gone) return gone(); rejoined = false; view = v; view.at = performance.now(); render(); };
+  es.onmessage = (e) => { last = Date.now(); document.getElementById('offline').hidden = true; const v = JSON.parse(e.data); if (v.gone) return gone(v.kicked); rejoined = false; view = v; view.at = performance.now(); render(); };
   es.onerror = () => { document.getElementById('offline').hidden = false; };
 }
 // Phones freeze pages in the background: check the line when they come back.
 const check = () => { if (es && document.visibilityState === 'visible' && Date.now() - last > 12000) connect(); };
 setInterval(check, 3000); document.addEventListener('visibilitychange', () => { if (es && document.visibilityState === 'visible') connect(); });
-async function gone() {
+async function gone(kicked) {
   es?.close(); es = null; view = null; client?.leave?.(); clientId = ''; client = null;
   const was = mem.token; save({ token: null });
   // Server restarted: slip back in under the same name. Removed by the host twice in a row: ask.
-  if (was && mem.name && !rejoined) { rejoined = true; const o = await post('/api/join', { name: mem.name, code: mem.code }); if (o.token) { save({ token: o.token }); return connect(); } }
+  if (was && mem.name && !rejoined && !kicked) { rejoined = true; const o = await post('/api/join', { name: mem.name, code: mem.code }); if (o.token) { save({ token: o.token }); return connect(); } }
   shown = ''; joinScreen();
 }
 
@@ -46,8 +46,9 @@ const bindPeople = (root) => root.querySelectorAll('[data-kick]').forEach((b) =>
 function lobby() {
   const me = view.me, g = view.games.find((x) => x.id === view.picked), host = view.players.find((p) => p.host);
   if (me.host && g) return setup(g);
-  if (screen('lobby' + me.host, `<main class="screen"><h1>${me.host ? 'Kies een spel' : `Hoi ${esc(me.name)}!`}</h1><div class="games"></div><h2 class="cnt"></h2><ul class="people"></ul><p class="softt">Meedoen? Scan de code of ga naar <b class="url"></b> met code <b>${esc(view.code)}</b></p><div class="qr">${qr()}</div><div class="grow"></div><button class="link nm">Mijn naam wijzigen</button><p class="softt" style="text-align:center;font-size:14px">${view.version ? `Versie ${esc(view.version)}` : ''}</p></main>`)) {
+  if (screen('lobby' + me.host, `<main class="screen"><h1>${me.host ? 'Kies een spel' : `Hoi ${esc(me.name)}!`}</h1><div class="games"></div><h2 class="cnt"></h2><ul class="people"></ul><p class="softt">Meedoen? Scan de code of ga naar <b class="url"></b> met code <b>${esc(view.code)}</b></p><div class="qr">${qr()}</div><div class="grow"></div><button class="link nm">Mijn naam wijzigen</button>${me.host ? '' : '<button class="link tk">Spelleider overnemen</button>'}<p class="softt" style="text-align:center;font-size:14px">${view.version ? `Versie ${esc(view.version)}` : ''}</p></main>`)) {
     $('.url').textContent = location.host;
+    $('.tk')?.addEventListener('click', takeOver);
     $('.nm').onclick = async () => { const n = prompt('Jouw naam', view.me.name)?.trim(); if (n) { await act('rename', { name: n }); save({ name: n }); } };
   }
   $('.games').innerHTML = me.host
@@ -73,7 +74,9 @@ async function render() {
 }
 const api = { send: (data) => act('game', { data }), toast, act, esc, hostMenu, people: () => view.players };
 // The host can remove people whose phone died, or stop the game
+const takeOver = () => { const h = view.players.find((p) => p.host); if (confirm(`${h ? `${h.name} is nu spelleider. ` : ''}Wil jij het overnemen?`)) act('takeover'); };
 function hostMenu(extra = []) {
+  if (!view.me.host) return takeOver();
   document.querySelector('dialog')?.remove();
   const d = document.createElement('dialog'), off = view.players.filter((p) => !p.on);
   d.innerHTML = `<div class="in"><h2>Spelleider</h2>${off.length ? `<p>Geen verbinding met:</p><ul class="people">${off.map((p) => `<li>${esc(p.name)}</li>`).join('')}</ul>${off.map((p) => `<button class="b2 txt" data-k="${p.id}">Speel verder zonder ${esc(p.name)}</button>`).join('')}` : '<p class="softt">Iedereen is verbonden.</p>'}${extra.map((x, i) => `<button class="b2 txt" data-x="${i}">${esc(x[0])}</button>`).join('')}<button class="b2 txt stop">Spel stoppen</button><button class="b1 close">Verder spelen</button></div>`;

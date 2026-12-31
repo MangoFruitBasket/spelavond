@@ -50,6 +50,7 @@ try {
       await solveAll(bots); await until(() => bots.every((b) => b.v.game.phase === 'unlock'), 3000, `unlock ${n}/${round}`);
       for (const b of bots.slice(1)) await b.g({ do: 'hold', on: true }); await nap(350); ok(H.v.game.phase === 'unlock', 'opens only when everyone holds'); await H.g({ do: 'hold', on: true }); await until(() => bots.every((b) => b.v.game.phase === 'open'), 3000, 'open'); await H.g({ do: 'next' });
     }
+    await bots[1].act('takeover'); await nap(30); ok(bots[1].v.me.host && !H.v.me.host, 'anyone can take over'); ok(!(await H.act('stop')).gone && H.v.stage === 'game', 'old host can no longer stop'); await H.act('takeover'); await nap(30);
     await until(() => H.v.game.phase === 'end', 2000, 'end'); ok(H.v.game.wins === 3 && H.v.game.awards.length, 'result'); await H.act('stop'); await nap(30); ok(H.v.stage === 'lobby', 'lobby');
     for (const b of bots) { await b.act('leave'); b.quit(); } console.log(`Full game ok with ${n} players`); await nap(50);
   }

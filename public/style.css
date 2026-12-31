@@ -187,3 +187,4 @@ dialog .in{display:flex;flex-direction:column;gap:12px}
 .parts{display:grid;grid-template-columns:1fr 1fr;gap:6px}.parts button{display:flex;align-items:center;gap:8px;min-height:50px;padding:4px 10px 4px 6px;border-radius:15px;background:#2A3049;color:#F3F1E7;text-align:left;font-weight:700;font-size:15px;line-height:1.12}.parts span{flex:1;min-width:0}.parts small{display:block;font-size:13px;color:#C3CAE0;font-weight:600}
 .parts .nu{background:var(--gold);color:var(--ink)}.parts .nu small{color:var(--ink)}.parts .klaar{background:#1F5A41}.parts .sel{box-shadow:0 0 0 3px #F3F1E7}
 .vb3{padding:10px 14px;border-radius:18px;background:#1F5A41}.vb3 p{font-size:16px}.rol{font-weight:700;font-size:20px;color:#5FD69A}
+.set[hidden]{display:none}

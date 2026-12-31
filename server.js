@@ -92,7 +92,7 @@ function mediaFor(prefix) {
 }
 function endGame() { current?.stop?.(); current = null; stage = 'lobby'; }
 function dropPlayer(p) {
-  for (const s of p.streams) { send(s, { gone: true }); s.end(); }
+  for (const s of p.streams) { send(s, { gone: true, kicked: true }); s.end(); }
   p.streams.clear();
   players.delete(p.token);
   current?.left?.(p.id);
@@ -124,7 +124,7 @@ const actions = {
   stop(p) { if (p.id === hostId && stage === 'game') endGame(); },
   kick(p, m) { if (p.id !== hostId) return; const x = list().find((y) => y.id === m.id); if (x && x !== p) dropPlayer(x); },
   leave(p) { dropPlayer(p); },
-  takeover(p) { if (!list().some((x) => x.id === hostId && online(x))) hostId = p.id; },
+  takeover(p) { hostId = p.id; },
   rename(p, m) { const n = cleanName(m.name); if (n) p.name = n; },
   game(p, m) { if (stage === 'game') return current.action(p, m.data || {}, p.id === hostId); },
 };
