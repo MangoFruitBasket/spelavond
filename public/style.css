@@ -139,7 +139,7 @@ h1{font-size:46px}h2{font-size:30px}p{margin:0}
 .uitleg .who b{font-size:24px}.uitleg .clue p{margin-top:4px;font-size:16px}
 .onder{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));margin-top:auto}
 .onder .b1{background:var(--gold);box-shadow:0 0 0 10px var(--bg)}
-.klaar{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:left}
+.klaar{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;text-align:left}
 .klaar div{min-height:46px;border-radius:23px;padding:4px 14px;display:flex;align-items:center;justify-content:space-between;gap:6px;font-weight:700;box-shadow:inset 0 0 0 3px #4A5377;color:#C3CAE0}
 .klaar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.klaar small{font-size:14px;white-space:nowrap}
 .klaar .ok{background:#5FD69A;box-shadow:none;color:var(--ink)}.klaar .off{opacity:.5}
@@ -213,3 +213,8 @@ textarea.field{font-family:inherit;color:inherit;height:130px;padding:12px 16px;
 .stem,.stand{list-style:none;margin:0;padding:0;width:100%}.stem{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:16px}.stem .ok b{color:#5FD69A}
 .stand{display:grid;gap:5px}.stand li{display:flex;align-items:center;gap:12px;padding:7px 14px;border-radius:13px;background:rgba(0,0,0,.3);text-align:left}.stand .ik{box-shadow:inset 0 0 0 2px #F4C95D}.stand i{width:20px;font-style:normal;color:#D8D5E6}.stand span{flex:1}.stand b{font:900 26px/1 "Big Shoulders Display",sans-serif}
 @media (prefers-reduced-motion:reduce){.puls{animation:none}}
+/* Wie van ons? */
+.wvo span{font-size:20px;color:var(--soft)}.wvo h1{font-size:42px;overflow-wrap:anywhere}.wvo.klein h1{font-size:28px}.wvo.klein span{font-size:17px}
+.kroon{width:72px}.wvw{padding:16px;border-radius:24px;background:var(--dim);text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}.wvw h1{overflow-wrap:anywhere}.wvw.ik{box-shadow:inset 0 0 0 4px #F4C95D}
+.balk,.titels{list-style:none;margin:0;padding:0;display:grid;gap:6px}.balk li{display:grid;grid-template-columns:minmax(0,7em) 1fr 1.5em;align-items:center;gap:10px}.balk span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.balk i{height:16px;border-radius:8px;width:var(--w);background:var(--col)}.balk b{text-align:right}
+.titels li{padding:9px 14px;border-radius:14px;background:rgba(0,0,0,.3)}.titels b{color:#F4C95D}.titels b::after{content:" "}

@@ -59,6 +59,28 @@ try {
     await until(() => H.v.game.phase === 'end', 2000, 'end'); ok(H.v.game.wins === 3 && H.v.game.awards.length, 'result'); await H.act('stop'); await nap(30); ok(H.v.stage === 'lobby', 'lobby');
     for (const b of bots) { await b.act('leave'); b.quit(); } console.log(`Full game ok with ${n} players, defuser ${defuser}`); await nap(50);
   }
+  // Wie van ons?
+  for (const n of [3, 6, 15]) {
+    const bots = Array.from({ length: n }, (_, i) => new Bot('W' + i)); for (const b of bots) await b.join(); const H = bots[0], game = () => H.v.game; await until(() => H.v?.me.host, 3000, 'host');
+    await H.act('pick', { game: 'wievanons' }); await H.act('set', { id: 'rounds', value: 3 }); await H.act('set', { id: 'open', value: n === 6 ? 'nee' : 'ja' });
+    if (n === 3) { await H.act('set', { id: 'theme', value: 'eigen' }); await H.act('set', { id: 'qs', value: 'een' }); ok((await H.act('start')).error, 'needs own questions'); await H.act('set', { id: 'qs', value: 'Wie van ons is een?\nis twee\nis drie\nis vier' }); } else await H.act('set', { id: 'theme', value: 'mix' });
+    await H.act('start'); const seen = new Set();
+    for (let k = 1; k <= 3; k++) {
+      await until(() => bots.every((b) => b.v.game?.phase === 'vote' && b.v.game.round === k), 5000, 'vote'); ok(!/^wie van ons|\?$/i.test(game().q), 'clean question');
+      if (k === 2) { const q = game().q; await H.g({ do: 'skip' }); await until(() => bots.every((b) => b.v.game.q !== q), 2000, 'skip'); }
+      const q = game().q, id = (i) => bots[i].v.me.id; ok(!seen.has(q), 'new question'); seen.add(q);
+      for (const [i, b] of bots.entries()) { if (i === 1) { await nap(20); ok(!('result' in game()) && !JSON.stringify(bots[2].v.game).includes('"voted":"'), 'votes stay secret'); } await b.g({ do: 'vote', round: k, q, id: i === n - 1 ? id(0) : id(1) }); }
+      await until(() => bots.every((b) => b.v.game.phase === 'result'), 3000, 'result'); const x = game().result;
+      ok(x.won.join() === 'W1' && x.top === n - 1 && x.total === n, 'right winner'); ok(bots[0].v.game.result.point && !bots[n - 1].v.game.result.point && bots[1].v.game.result.me, 'points'); ok(!!x.votes === (n !== 6), 'who voted for whom'); await H.g({ do: 'next', round: k });
+    }
+    await until(() => bots.every((b) => b.v.game.phase === 'end'), 2000, 'end'); ok(game().titles.length === 3 && game().ranks[0].n === 3 && game().ranks.at(-1).n === 0, 'final score');
+    // Someone leaves while the last vote is open, and a tie
+    if (n === 6) {
+      await H.act('restart'); await until(() => bots.every((b) => b.v.game?.phase === 'vote'), 3000, 'again'); const q = game().q; for (let i = 0; i < 5; i++) await bots[i].g({ do: 'vote', round: 1, q, id: bots[i < 2 ? 0 : i < 4 ? 1 : 5].v.me.id });
+      await bots[5].act('leave'); await until(() => game().phase === 'vote' && game().voters.length === 5, 2000, 'left'); await bots[4].g({ do: 'vote', round: 1, q, id: bots[4].v.me.id }); await until(() => game().phase === 'result', 3000, 'tie'); ok(game().result.won.length === 2, 'tie shows both');
+    }
+    await H.act('stop'); for (const b of bots) { await b.act('leave'); b.quit(); } console.log(`Wie van ons? ok with ${n} players`); await nap(350);
+  }
   // De Bedrieger
   for (const n of [3, 4, 6, 9, 15]) {
     const bots = []; for (let i = 0; i < n; i++) bots.push(await new Bot('Robot ' + (i + 1)).join());

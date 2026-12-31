@@ -92,3 +92,7 @@ The host picks a game and adds them from a phone under "Eigen foto of video". Th
 ## De Bedrieger
 
 Impostor game, 3 to 15 players: everyone gets the secret word except the impostor. Add words in `games/bedrieger/words.js`, or let the host type their own list in the settings.
+
+## Wie van ons?
+
+"Who's most likely to", 3 to 15 players: everyone votes in secret, and a vote for the most chosen person earns 1 point. Add questions in `games/wievanons/questions.js`, or let the host type their own. The theme `pittig` is left out of the mix.
