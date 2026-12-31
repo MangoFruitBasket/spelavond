@@ -18,7 +18,8 @@ const FAST = process.env.FAST ? 10 : 1, FUSE = 4000 / FAST, BRIEF = 6000 / FAST,
 
 export default {
   name: 'De Bom', desc: 'Maak samen de bom onschadelijk. Iedereen heeft een onderdeel, niemand weet alles.', color: '#FF8A5C', min: 2, max: 15,
-  media: [{ id: 'bom-alles', label: 'Alle bommen onschadelijk' }, { id: 'bom-uit', label: 'Eén bom onschadelijk' }, { id: 'bom-boem', label: 'De bom gaat af' }],
+  // `from`: only offered with at least that many rounds. A win without its own picture falls back to bom-uit.
+  media: [...[1, 2, 3, 4].map((n) => ({ id: `bom-${n}`, label: `${n}e gewonnen ronde`, from: n + 1 })), { id: 'bom-alles', label: 'Laatste bom onschadelijk' }, { id: 'bom-uit', label: 'Andere gewonnen rondes', from: 6 }, { id: 'bom-boem', label: 'De bom gaat af' }],
   settings: [
     { id: 'rounds', label: 'Aantal rondes', type: 'number', min: 1, max: 12, def: 4 },
     { id: 'level', label: 'Moeilijkheid', def: 'up', options: [{ v: 'up', label: 'Loopt op' }, { v: '1', label: 'Makkelijk' }, { v: '2', label: 'Normaal' }, { v: '3', label: 'Moeilijk' }] },
@@ -95,7 +96,11 @@ export default {
     }
     const holders = () => team.filter(ctx.isOnline);
     const checkHold = () => { const h = holders(), all = h.length > 0 && h.every((id) => holding.has(id)); if (all && !holdSince) holdSince = Date.now(); if (!all) holdSince = 0; };
-    const opened = () => { phase = 'open'; wins++; ctx.changed(); };
+    // Winning the last bomb with none lost goes straight to the big finish, which has its own picture
+    const opened = () => {
+      wins++; const last = round >= S.rounds; phase = last && wins >= S.rounds ? 'end' : 'open';
+      media = { ...media, open: ctx.media(last ? 'bom-alles' : `bom-${wins}`) || ctx.media('bom-uit'), alles: ctx.media('bom-alles') }; ctx.changed();
+    };
 
     const timer = setInterval(() => {
       const t = Date.now();

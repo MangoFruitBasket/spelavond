@@ -77,7 +77,7 @@ const v0 = (root) => root.querySelector('video'); // your own video has its own 
 // What the host sees when trying out a photo or video: the real end screens with made-up results
 export function preview(slot, media) {
   const names = ['Oma', 'Tim', 'Lisa'], v = { round: 1, rounds: 4, wins: 1, left: 83000, mistakes: 1, done: 5, total: 6, why: 'tijd', inTeam: true, media, awards: [] };
-  if (slot === 'bom-uit') return { ...v, phase: 'open', media: { open: media } };
+  const n = +slot.slice(4); if (n || slot === 'bom-uit') return { ...v, round: n || 5, rounds: 9, phase: 'open', media: { open: media } };
   if (slot === 'bom-boem') return { ...v, phase: 'fail', media: { dicht: media } };
   return { ...v, phase: 'end', round: 4, wins: 4, media: { alles: media }, awards: [['Snelste ontmantelaar', names[0], '12 seconden'], ['Meeste onderdelen', names[1], '9 uitgezet'], ['Brokkenpiloot', names[2], '4 fouten']] };
 }

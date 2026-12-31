@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { run, answer } from './puzzles.js';
 if (!run()) process.exit(1);
-const PORT = 20270, B = `http://127.0.0.1:${PORT}`, srv = spawn(process.execPath, ['server.js'], { cwd: new URL('..', import.meta.url).pathname, env: { ...process.env, PORT, DATA_DIR: '', MEDIA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'spel-')), FAST: '1' }, stdio: ['ignore', 'ignore', 'inherit'] });
+const MED = fs.mkdtempSync(path.join(os.tmpdir(), 'spel-')); for (const n of [1, 2]) fs.writeFileSync(path.join(MED, `bom-${n}.jpg`), 'x');
+const PORT = 20270, B = `http://127.0.0.1:${PORT}`, srv = spawn(process.execPath, ['server.js'], { cwd: new URL('..', import.meta.url).pathname, env: { ...process.env, PORT, DATA_DIR: '', MEDIA_DIR: MED, FAST: '1' }, stdio: ['ignore', 'ignore', 'inherit'] });
 const nap = (ms) => new Promise((r) => setTimeout(r, ms)), post = (p, d) => fetch(B + p, { method: 'POST', body: JSON.stringify(d) }).then((r) => r.json());
 for (let i = 0; i < 50; i++) { try { await fetch(B); break; } catch { await nap(100); } }
 class Bot {
@@ -52,7 +53,7 @@ try {
       if (round === 2) { const m = H.v.game.maxM; for (let i = 0; i < m; i++) { const b = crew[i % w]; if (i >= w) await nap(330); const r = await b.g({ do: 'answer', key: b.v.game.piece.key, value: 'fout' }); ok(r.good === false, 'wrong counted'); if (i === 0) ok((await b.g({ do: 'answer', key: b.v.game.piece.key, value: 'fout' })).wait, 'locked'); await nap(5); } await until(() => H.v.game.phase === 'fail', 3000, 'fail'); await H.g({ do: 'retry' }); await until(() => H.v.game.phase === 'play' && H.v.game.mistakes === 0, 9000, 'retry'); await nap(50); }
       if (round === 3 && n >= 5) { const x = bots.pop(); x.wasCutter = !!x.v.game.bomb; x.quit(); await nap(80); const g = H.v.players.find((p) => p.name === x.name); ok(!g.on, 'seen as offline'); await H.act('kick', { id: g.id }); await nap(50); n >= 5 && ok(H.v.game.done >= 1 || !H.v.players.length || x.wasCutter, 'pieces of missing player are released'); }
       await solveAll(bots); await until(() => bots.every((b) => b.v.game.phase === 'unlock'), 3000, `unlock ${n}/${round}`);
-      for (const b of bots.slice(1)) await b.g({ do: 'hold', on: true }); await nap(350); ok(H.v.game.phase === 'unlock', 'opens only when everyone holds'); await H.g({ do: 'hold', on: true }); await until(() => bots.every((b) => b.v.game.phase === 'open'), 3000, 'open'); await H.g({ do: 'next' });
+      for (const b of bots.slice(1)) await b.g({ do: 'hold', on: true }); await nap(350); ok(H.v.game.phase === 'unlock', 'opens only when everyone holds'); await H.g({ do: 'hold', on: true }); await until(() => bots.every((b) => b.v.game.phase === (round === 3 ? 'end' : 'open')), 3000, 'open'); if (round < 3) ok(H.v.game.media.open?.url.includes(`bom-${round}.`), 'each win has its own picture'); await H.g({ do: 'next' });
     }
     await bots[1].act('takeover'); await nap(30); ok(bots[1].v.me.host && !H.v.me.host, 'anyone can take over'); ok(!(await H.act('stop')).gone && H.v.stage === 'game', 'old host can no longer stop'); await H.act('takeover'); await nap(30);
     await until(() => H.v.game.phase === 'end', 2000, 'end'); ok(H.v.game.wins === 3 && H.v.game.awards.length, 'result'); await H.act('stop'); await nap(30); ok(H.v.stage === 'lobby', 'lobby');
