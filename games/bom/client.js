@@ -119,9 +119,9 @@ ${n < 4 ? `<div class="screws">${x.screws.map((s) => `<button data-n="${s}" clas
     box.querySelectorAll('[data-n]').forEach((b) => { b.onclick = () => { const s = +b.dataset.n; if (order.indexOf(s) < n) return; if (s === order[n]) { loose.set(x.key, n + 1); tone(500 + n * 120, 700 + n * 120, 0, 0.1, 'triangle', 0.25); buzz(20); } else { loose.set(x.key, 0); tone(160, 110, 0, 0.2, 'square', 0.2); api.toast('Verkeerde volgorde, begin opnieuw'); } defuse(); }; });
     box.querySelectorAll('[data-w]').forEach((b) => { b.onclick = async () => { const o = await api.send({ do: 'cut', key: x.key, wire: b.dataset.w }); if (o?.wait) lock(o.wait); if (o?.good) { tone(1200, 300, 0, 0.12, 'square', 0.25); tone(880, 880, 0.15, 0.25, 'triangle', 0.3); buzz(60); } }; });
   }
-  const wait = (t) => `<p class="softt">${t}</p><button class="link" data-do="takeover">Spelleider overnemen</button>`;
+  const wait = (t) => `<p class="softt">${t}</p>`;
   function hostButtons(list) { return host() ? list.map(([l, d, k]) => `<button class="${k || 'b1'}" data-do="${d}">${l}</button>`).join('') : wait('De spelleider gaat zo verder.'); }
-  const bindDo = () => app.querySelectorAll('[data-do]').forEach((b) => { b.onclick = () => (b.dataset.do === 'takeover' ? api.hostMenu() : b.dataset.do === 'stop' ? api.act('stop') : api.send({ do: b.dataset.do })); });
+  const bindDo = () => app.querySelectorAll('[data-do]').forEach((b) => { b.onclick = () => (b.dataset.do === 'stop' ? api.act('stop') : api.send({ do: b.dataset.do })); });
 
   const screens = {
     read() {

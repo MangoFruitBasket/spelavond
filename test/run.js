@@ -58,7 +58,12 @@ try {
     const out = (d, ip = '1.2.3.4') => fetch(B + '/api/join', { method: 'POST', headers: { 'X-Forwarded-For': ip }, body: JSON.stringify(d) }).then((r) => r.json());
     ok((await out({ name: 'Vreemde' })).needCode, 'code asked'); ok((await out({ name: 'Vreemde', code: 'FOUT' })).needCode, 'wrong code refused');
     const h = await new Bot('Thuis').join(), g = await out({ name: 'Gast', code: h.v.code.toLowerCase() }); ok(g.token, 'right code works');
-    for (let i = 0; i < 25; i++) await out({ name: 'Vreemde', code: 'X' + i + 'ABC' }, '6.6.6.6'); ok(!(await out({ name: 'Vreemde', code: h.v.code }, '6.6.6.6')).token, 'guessing is blocked'); await h.act('leave'); h.quit(); await post('/api/act', { token: g.token, type: 'leave' });
+    for (let i = 0; i < 25; i++) await out({ name: 'Vreemde', code: 'X' + i + 'ABC' }, '6.6.6.6'); ok(!(await out({ name: 'Vreemde', code: h.v.code }, '6.6.6.6')).token, 'guessing is blocked'); 
+    ok((await h.act('hostcode', { code: 'ab' })).error && (await h.act('hostcode', { code: h.v.code })).error, 'bad host codes refused'); ok((await h.act('hostcode', { code: 'baas99' })).ok, 'host code set'); ok((await h.act('hostcode', { old: 'x', code: 'ANDERS' })).error, 'old code needed');
+    ok((await post('/api/act', { token: g.token, type: 'takeover' })).error && h.v.me.host, 'no takeover without the code');
+    const t2 = (await out({ name: 'Siebe', code: 'BAAS99' })).token; await nap(40); ok(t2 && !h.v.me.host && h.v.players.find((x) => x.name === 'Siebe').host, 'host code from outside makes you host');
+    await h.act('takeover', { code: 'baas99' }); await nap(40); ok(h.v.me.host, 'takeover with the code'); ok((await out({ name: 'siebe', code: 'baas99' })).token === t2, 'same seat as the lost tab'); await nap(40); ok(!h.v.me.host, 'and host again'); ok(!JSON.stringify(h.v).includes('BAAS99'), 'host code never sent');
+    await post('/api/act', { token: t2, type: 'leave' }); await h.act('leave'); h.quit(); await post('/api/act', { token: g.token, type: 'leave' });
   }
   for (const p of ['/../server.js', '/media/../server.js', '/games/..%2f..%2fpackage.json', '/%2e%2e/server.js']) ok((await fetch(B + p)).status === 404, 'path ' + p);
   console.log('All good');

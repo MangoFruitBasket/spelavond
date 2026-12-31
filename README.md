@@ -80,3 +80,7 @@ It then shows up on the game picker. `games/bom` is the working example.
 ## Test
 
 `node test/run.js` checks all puzzles and plays full games with robots.
+
+## Host code
+
+The host can set a fixed code in the lobby ("Mijn spelleiderscode instellen"). Anyone who types it when joining, or under "Spelleider worden", is the host, from anywhere. It is kept in `data/host.txt`; delete that file and restart if you forgot it.

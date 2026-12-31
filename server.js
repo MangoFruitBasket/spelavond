@@ -30,13 +30,22 @@ const CODE_FILE = process.env.DATA_DIR ? path.join(process.env.DATA_DIR, 'code.t
 let CODE = (process.env.PARTY_CODE || '').toUpperCase();
 if (!CODE && CODE_FILE) { try { CODE = fs.readFileSync(CODE_FILE, 'utf8').trim().toUpperCase(); } catch {} }
 if (!/^[A-Z0-9]{4,12}$/.test(CODE)) { CODE = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPRSTVWXZ'[crypto.randomInt(21)]).join(''); if (CODE_FILE) { try { fs.writeFileSync(CODE_FILE, CODE); } catch (e) { console.error('Could not save the party code:', e.message); } } }
+// The host's own fixed code: whoever types it is the host, from anywhere. Set in the lobby, kept in data/host.txt (delete that file if you forgot it).
+const HOST_FILE = process.env.DATA_DIR ? path.join(process.env.DATA_DIR, 'host.txt') : null;
+let hostCode = '';
+if (HOST_FILE) { try { hostCode = fs.readFileSync(HOST_FILE, 'utf8').trim().toUpperCase(); } catch {} }
+if (!/^[A-Z0-9]{4,12}$/.test(hostCode)) hostCode = '';
+const clean = (c) => String(c ?? '').trim().toUpperCase(), isHostCode = (c) => !!hostCode && clean(c) === hostCode;
+const ipOf = (req) => String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').slice(0, 60);
+const tooMany = (ip) => (wrong.get(ip) || 0) >= 20 || [...wrong.values()].reduce((q, x) => q + x, 0) >= 300;
+const TOO_MANY = 'Te vaak een verkeerde code. Probeer het over tien minuten weer', guessed = (ip) => wrong.set(ip, (wrong.get(ip) || 0) + 1);
 const outside = (req) => !!(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || req.headers['x-forwarded-proto'] || req.headers.forwarded);
 const wrong = new Map(); // address -> wrong codes, forgotten every ten minutes
 setInterval(() => wrong.clear(), 600e3).unref();
 
 // ---------- party state ----------
 const players = new Map(); // token -> player
-let nextId = 1, hostId = null, stage = 'lobby', picked = null, current = null;
+let nextId = 1, hostId = null, stage = 'lobby', picked = null, current = null, gameNo = 0;
 const settings = {}; // gameId -> { settingId: value }
 for (const g of games.values()) settings[g.id] = Object.fromEntries((g.settings || []).map((s) => [s.id, s.def]));
 
@@ -65,7 +74,7 @@ function viewFor(p) {
     me: { id: p.id, name: p.name, host: p.id === hostId },
     hostOnline: list().some((x) => x.id === hostId && online(x)),
     players: list().map((x) => ({ id: x.id, name: x.name, on: online(x), host: x.id === hostId })),
-    stage, picked, max: MAX_PLAYERS, version: VERSION, code: CODE,
+    stage, picked, max: MAX_PLAYERS, version: VERSION, code: CODE, hasHostCode: !!hostCode, gameNo,
     games: [...games.values()].map((g) => ({ id: g.id, name: g.name, desc: g.desc, min: g.min, max: g.max, color: g.color, settings: g.settings || [] })),
     settings: picked ? settings[picked] : null,
     game: stage === 'game' ? current.view(p) : null,
@@ -119,12 +128,32 @@ const actions = {
       nameOf: (id) => list().find((x) => x.id === id)?.name ?? '?',
       settings: { ...settings[picked] }, changed, media: mediaFor,
     });
-    stage = 'game';
+    stage = 'game'; gameNo++;
+  },
+  restart(p) {
+    if (p.id !== hostId || stage !== 'game') return;
+    const g = games.get(picked); if (list().filter(online).length < g.min) return { error: `Je hebt minstens ${g.min} spelers nodig` };
+    endGame(); return actions.start(p);
   },
   stop(p) { if (p.id === hostId && stage === 'game') endGame(); },
   kick(p, m) { if (p.id !== hostId) return; const x = list().find((y) => y.id === m.id); if (x && x !== p) dropPlayer(x); },
   leave(p) { dropPlayer(p); },
-  takeover(p) { hostId = p.id; },
+  takeover(p, m, ip) {
+    if (hostCode && list().some((x) => x.id === hostId && online(x)) && p.id !== hostId) {
+      if (tooMany(ip)) return { error: TOO_MANY };
+      if (!isHostCode(m.code)) { guessed(ip); return { error: 'Die code klopt niet' }; }
+    }
+    hostId = p.id;
+  },
+  hostcode(p, m, ip) {
+    if (p.id !== hostId) return { error: 'Alleen de spelleider kan dit' };
+    if (hostCode) { if (tooMany(ip)) return { error: TOO_MANY }; if (!isHostCode(m.old)) { guessed(ip); return { error: 'Je oude code klopt niet' }; } }
+    const c = clean(m.code);
+    if (!/^[A-Z0-9]{4,12}$/.test(c)) return { error: 'Gebruik 4 tot 12 letters of cijfers' };
+    if (c === CODE) return { error: 'Dat is de code voor de spelers, kies een andere' };
+    if (HOST_FILE) { try { fs.writeFileSync(HOST_FILE, c); } catch (e) { console.error('Could not save the host code:', e.message); return { error: 'Opslaan is niet gelukt' }; } }
+    hostCode = c;
+  },
   rename(p, m) { const n = cleanName(m.name); if (n) p.name = n; },
   game(p, m) { if (stage === 'game') return current.action(p, m.data || {}, p.id === hostId); },
 };
@@ -161,23 +190,26 @@ const server = http.createServer(async (req, res) => {
       const m = await body(req), name = cleanName(m.name), old = players.get(m.token);
       if (!name) return json(res, 400, { error: 'Vul een naam in' });
       if (!old && outside(req)) {
-        const ip = String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').slice(0, 60), n = wrong.get(ip) || 0, all = [...wrong.values()].reduce((q, x) => q + x, 0);
-        if (n >= 20 || all >= 300) return json(res, 429, { error: 'Te vaak een verkeerde code. Probeer het over tien minuten weer' });
-        if (String(m.code || '').trim().toUpperCase() !== CODE) { if (m.code) wrong.set(ip, n + 1); return json(res, 403, { needCode: true, error: m.code ? 'Die code klopt niet' : 'Vul de code in' }); }
+        const ip = ipOf(req);
+        if (tooMany(ip)) return json(res, 429, { error: TOO_MANY });
+        if (clean(m.code) !== CODE && !isHostCode(m.code)) { if (m.code) guessed(ip); return json(res, 403, { needCode: true, error: m.code ? 'Die code klopt niet' : 'Vul de code in' }); }
       }
-      if (old) { old.name = name; changed(); return json(res, 200, { token: old.token }); }
+      // The host's code: you are the host, also when your name is still in use in a tab somewhere else
+      const same = list().find((x) => x.name.toLowerCase() === name.toLowerCase()), boss = !tooMany(ipOf(req)) && isHostCode(m.code);
+      if (boss && !old && same) { hostId = same.id; changed(); return json(res, 200, { token: same.token }); }
+      if (old) { if (boss) hostId = old.id; old.name = name; changed(); return json(res, 200, { token: old.token }); }
       if (players.size >= MAX_PLAYERS) return json(res, 409, { error: `Het zit vol: maximaal ${MAX_PLAYERS} spelers` });
-      if (list().some((x) => x.name.toLowerCase() === name.toLowerCase())) return json(res, 409, { error: 'Die naam is al bezet' });
+      if (same) return json(res, 409, { error: 'Die naam is al bezet' });
       const token = crypto.randomUUID();
       players.set(token, { token, id: nextId++, name, streams: new Set() });
-      if (hostId === null) hostId = players.get(token).id;
+      if (hostId === null || boss) hostId = players.get(token).id;
       changed();
       return json(res, 200, { token });
     }
     if (req.method === 'POST' && p === '/api/act') {
       const m = await body(req), pl = players.get(m.token);
       if (!pl) return json(res, 401, { gone: true });
-      const out = Object.hasOwn(actions, m.type) ? actions[m.type](pl, m) : { error: 'Onbekende actie' };
+      const out = Object.hasOwn(actions, m.type) ? actions[m.type](pl, m, ipOf(req)) : { error: 'Onbekende actie' };
       changed();
       return json(res, 200, out || { ok: true });
     }

@@ -36,7 +36,8 @@ async function gone(kicked) {
 
 function screen(id, html) { if (shown === id) return false; shown = id; document.documentElement.removeAttribute('style'); app.innerHTML = html; scrollTo(0, 0); return true; }
 function joinScreen() {
-  screen('join', `<main class="screen"><div class="grow"></div><h1>Spelavond</h1><p class="softt">Vul je naam in en doe mee.</p><form class="set"><label for="nm">Jouw naam</label><input id="nm" class="field" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="go" value="${esc(mem.name || '')}"><div class="set cd" hidden><label for="cd">Code van de spelleider</label><input id="cd" class="field" maxlength="12" autocomplete="off" autocapitalize="characters" enterkeyhint="go" value="${esc(mem.code || '')}"></div><button class="b1">Meedoen</button></form><div class="grow"></div><div class="grow"></div></main>`);
+  screen('join', `<main class="screen"><div class="grow"></div><h1>Spelavond</h1><p class="softt">Vul je naam in en doe mee.</p><form class="set"><label for="nm">Jouw naam</label><input id="nm" class="field" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="go" value="${esc(mem.name || '')}"><div class="set cd" hidden><label for="cd">Code</label><input id="cd" class="field" maxlength="12" autocomplete="off" autocapitalize="characters" enterkeyhint="go" value="${esc(mem.code || '')}"></div><button class="b1">Meedoen</button><button type="button" class="link ik">Ik ben de spelleider</button></form><div class="grow"></div><div class="grow"></div></main>`);
+  $('.ik').onclick = () => { $('.cd').hidden = false; $('.ik').hidden = true; $('.cd label').textContent = 'Jouw spelleiderscode'; $('#cd').value = ''; $('#cd').focus(); };
   $('form').onsubmit = async (e) => { e.preventDefault(); const name = $('#nm').value.trim(); if (!name) return toast('Vul eerst je naam in', 'bad'); const code = $('#cd').value.trim().toUpperCase(), o = await post('/api/join', { name, code }); if (o.token) { save({ token: o.token, name, code }); connect(); } else if (o.needCode) { const c = $('.cd'), first = c.hidden && !code; c.hidden = false; $('#cd').focus(); if (!first) toast(o.error, 'bad'); } else if (typeof o.error === 'string') toast(o.error, 'bad'); };
 }
 const qr = () => { const q = qrcode(0, 'M'); q.addData(location.origin + '/#' + view.code); q.make(); return q.createSvgTag({ scalable: true, margin: 0 }); };
@@ -46,9 +47,10 @@ const bindPeople = (root) => root.querySelectorAll('[data-kick]').forEach((b) =>
 function lobby() {
   const me = view.me, g = view.games.find((x) => x.id === view.picked), host = view.players.find((p) => p.host);
   if (me.host && g) return setup(g);
-  if (screen('lobby' + me.host, `<main class="screen"><h1>${me.host ? 'Kies een spel' : `Hoi ${esc(me.name)}!`}</h1><div class="games"></div><h2 class="cnt"></h2><ul class="people"></ul><p class="softt">Meedoen? Scan de code of ga naar <b class="url"></b> met code <b>${esc(view.code)}</b></p><div class="qr">${qr()}</div><div class="grow"></div><button class="link nm">Mijn naam wijzigen</button>${me.host ? '' : '<button class="link tk">Spelleider overnemen</button>'}<p class="softt" style="text-align:center;font-size:14px">${view.version ? `Versie ${esc(view.version)}` : ''}</p></main>`)) {
+  if (screen('lobby' + me.host, `<main class="screen"><h1>${me.host ? 'Kies een spel' : `Hoi ${esc(me.name)}!`}</h1><div class="games"></div><h2 class="cnt"></h2><ul class="people"></ul><p class="softt">Meedoen? Scan de code of ga naar <b class="url"></b> met code <b>${esc(view.code)}</b></p><div class="qr">${qr()}</div><div class="grow"></div><button class="link nm">Mijn naam wijzigen</button><button class="link ${me.host ? 'hc' : 'tk'}">${me.host ? 'Mijn spelleiderscode instellen' : 'Spelleider worden'}</button><p class="softt" style="text-align:center;font-size:14px">${view.version ? `Versie ${esc(view.version)}` : ''}</p></main>`)) {
     $('.url').textContent = location.host;
     $('.tk')?.addEventListener('click', takeOver);
+    $('.hc')?.addEventListener('click', setCode);
     $('.nm').onclick = async () => { const n = prompt('Jouw naam', view.me.name)?.trim(); if (n) { await act('rename', { name: n }); save({ name: n }); } };
   }
   $('.games').innerHTML = me.host
@@ -69,20 +71,31 @@ function setup(g) {
 }
 async function render() {
   if (view.stage !== 'game') { if (clientId) { client?.leave?.(); client = null; clientId = ''; shown = ''; } document.querySelector('dialog')?.remove(); return lobby(); }
-  if (clientId !== view.picked) { clientId = view.picked; client = null; shown = 'game'; app.innerHTML = ''; const id = clientId, m = await import(`/games/${id}/client.js`); if (clientId !== id || !view) return; client = m.start(app, api); }
+  const now = view.picked + '#' + view.gameNo;
+  if (clientId !== now) { client?.leave?.(); document.querySelector('dialog')?.remove(); clientId = now; client = null; shown = 'game'; app.innerHTML = ''; const id = clientId, m = await import(`/games/${view.picked}/client.js`); if (clientId !== id || !view) return; client = m.start(app, api); }
   client?.update(view.game, view);
+  // Screens without the three dots get the host's menu at the bottom
+  if (client && !$('.menu') && !$('.hm')) { const b = document.createElement('button'); b.className = 'link hm'; b.textContent = 'Menu van de spelleider'; b.onclick = () => hostMenu(); $('main')?.append(b); }
 }
 const api = { send: (data) => act('game', { data }), toast, act, esc, hostMenu, people: () => view.players };
 // The host can remove people whose phone died, or stop the game
-const takeOver = () => { const h = view.players.find((p) => p.host); if (confirm(`${h ? `${h.name} is nu spelleider. ` : ''}Wil jij het overnemen?`)) act('takeover'); };
+const takeOver = () => { const h = view.players.find((p) => p.host); const ask = view.hasHostCode && view.hostOnline, t = h ? `${h.name} is nu spelleider. ` : '';
+  if (!ask) { if (confirm(`${t}Wil jij het overnemen?`)) act('takeover'); return; }
+  const code = prompt(`${t}Vul de spelleiderscode in`)?.trim().toUpperCase(); if (code) act('takeover', { code }).then((o) => { if (o.ok) { save({ code }); toast('Jij bent nu spelleider'); } }); };
+async function setCode() {
+  const old = view.hasHostCode ? prompt('Vul eerst je oude spelleiderscode in') : ''; if (old === null) return;
+  const code = prompt('Kies je spelleiderscode: 4 tot 12 letters of cijfers')?.trim().toUpperCase(); if (!code) return;
+  const o = await act('hostcode', { old, code }); if (o.ok) { save({ code }); toast('Opgeslagen. Met deze code ben jij overal spelleider'); }
+}
 function hostMenu(extra = []) {
   if (!view.me.host) return takeOver();
   document.querySelector('dialog')?.remove();
   const d = document.createElement('dialog'), off = view.players.filter((p) => !p.on);
-  d.innerHTML = `<div class="in"><h2>Spelleider</h2>${off.length ? `<p>Geen verbinding met:</p><ul class="people">${off.map((p) => `<li>${esc(p.name)}</li>`).join('')}</ul>${off.map((p) => `<button class="b2 txt" data-k="${p.id}">Speel verder zonder ${esc(p.name)}</button>`).join('')}` : '<p class="softt">Iedereen is verbonden.</p>'}${extra.map((x, i) => `<button class="b2 txt" data-x="${i}">${esc(x[0])}</button>`).join('')}<button class="b2 txt stop">Spel stoppen</button><button class="b1 close">Verder spelen</button></div>`;
+  d.innerHTML = `<div class="in"><h2>Spelleider</h2>${off.length ? `<p>Geen verbinding met:</p><ul class="people">${off.map((p) => `<li>${esc(p.name)}</li>`).join('')}</ul>${off.map((p) => `<button class="b2 txt" data-k="${p.id}">Speel verder zonder ${esc(p.name)}</button>`).join('')}` : '<p class="softt">Iedereen is verbonden.</p>'}${extra.map((x, i) => `<button class="b2 txt" data-x="${i}">${esc(x[0])}</button>`).join('')}<button class="b2 txt again">Opnieuw beginnen</button><button class="b2 txt stop">Spel stoppen</button><button class="b1 close">Verder spelen</button></div>`;
   document.body.append(d); d.showModal(); const close = () => { d.close(); d.remove(); };
   d.querySelectorAll('[data-k]').forEach((b) => { b.onclick = () => { act('kick', { id: +b.dataset.k }); close(); }; });
   d.querySelectorAll('[data-x]').forEach((b) => { b.onclick = () => { extra[+b.dataset.x][1](); close(); }; });
+  d.querySelector('.again').onclick = () => { if (confirm('Opnieuw beginnen voor iedereen?')) { act('restart'); close(); } };
   d.querySelector('.stop').onclick = () => { if (confirm('Spel stoppen voor iedereen?')) { act('stop'); close(); } }; d.querySelector('.close').onclick = close;
 }
 if (mem.token) connect(); else joinScreen();
