@@ -130,6 +130,7 @@ function dropPlayer(p) {
   if (!players.size) { endGame(); picked = null; }
 }
 
+const removed = new Map(); // name -> when; a forgotten tab with an old version rejoins at once, so hold the name for a moment
 const actions = {
   pick(p, m) { if (p.id === hostId && stage === 'lobby') picked = games.has(m.game) ? m.game : null; },
   set(p, m) {
@@ -157,7 +158,7 @@ const actions = {
     endGame(); return actions.start(p);
   },
   stop(p) { if (p.id === hostId && stage === 'game') endGame(); },
-  kick(p, m) { if (p.id !== hostId) return; const x = list().find((y) => y.id === m.id); if (x && x !== p) dropPlayer(x); },
+  kick(p, m) { if (p.id !== hostId) return; const x = list().find((y) => y.id === m.id); if (x && x !== p) { removed.set(x.name.toLowerCase(), Date.now()); dropPlayer(x); } },
   leave(p) { dropPlayer(p); },
   takeover(p, m, ip) {
     if (hostCode && list().some((x) => x.id === hostId && online(x)) && p.id !== hostId) {
@@ -221,6 +222,7 @@ const server = http.createServer(async (req, res) => {
       if (boss && !old && same) { hostId = same.id; changed(); return json(res, 200, { token: same.token }); }
       if (old) { if (boss) hostId = old.id; old.name = name; changed(); return json(res, 200, { token: old.token }); }
       if (players.size >= MAX_PLAYERS) return json(res, 409, { error: `Het zit vol: maximaal ${MAX_PLAYERS} spelers` });
+      if (!boss && Date.now() - (removed.get(name.toLowerCase()) || 0) < (process.env.FAST ? 300 : 10000)) return json(res, 409, { error: 'Je bent net verwijderd. Wacht even en probeer het opnieuw' });
       if (same) return json(res, 409, { error: 'Die naam is al bezet' });
       const token = crypto.randomUUID();
       players.set(token, { token, id: nextId++, name, streams: new Set() });

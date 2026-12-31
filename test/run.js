@@ -69,7 +69,8 @@ try {
     const up = (token, slot, type = 'image/jpeg') => fetch(`${B}/api/media?slot=${slot}&token=${token}`, { method: 'POST', headers: { 'Content-Type': type }, body: 'x'.repeat(5000) }).then((r) => r.status), pic = () => h.v.games.find((x) => x.id === 'bom').media?.find((x) => x.id === 'bom-alles').file;
     ok(await up(h.token, 'bom-alles') === 403, 'only the host can upload'); await h.act('takeover', { code: 'BAAS99' }); ok(await up(h.token, '../x') === 400 && await up(h.token, 'bom-alles', 'text/html') === 400, 'odd uploads refused');
     ok(await up(h.token, 'bom-alles') === 200 && await up(h.token, 'bom-alles') === 200, 'upload works'); await nap(40); ok((await (await fetch(B + pic().url)).text()).length === 5000, 'upload is served'); await h.act('unmedia', { slot: 'bom-alles' }); await nap(40); ok(!pic(), 'upload removed');
-    await post('/api/act', { token: t2, type: 'leave' }); await h.act('leave'); h.quit(); await post('/api/act', { token: g.token, type: 'leave' });
+    await h.act('kick', { id: h.v.players.find((x) => x.name === 'Siebe').id }); ok(!(await post('/api/join', { name: 'Siebe' })).token, 'a removed tab does not slip back in'); await nap(350); const t3 = (await post('/api/join', { name: 'Siebe' })).token; ok(t3, 'but can join again later');
+    await post('/api/act', { token: t3, type: 'leave' }); await h.act('leave'); h.quit(); await post('/api/act', { token: g.token, type: 'leave' });
   }
   for (const p of ['/../server.js', '/media/../server.js', '/games/..%2f..%2fpackage.json', '/%2e%2e/server.js']) ok((await fetch(B + p)).status === 404, 'path ' + p);
   console.log('All good');

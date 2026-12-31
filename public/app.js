@@ -7,7 +7,7 @@ let mem = {}; try { mem = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {
 const save = (o) => { mem = { ...mem, ...o }; try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch {} };
 // The QR code carries the party code behind the #
 const fromLink = decodeURIComponent(location.hash.slice(1)).trim().toUpperCase(); if (/^[A-Z0-9]{4,12}$/.test(fromLink)) save({ code: fromLink });
-let view = null, es = null, last = 0, shown = '', client = null, clientId = '', rejoined = false;
+let view = null, es = null, last = 0, shown = '', client = null, clientId = '', rejoined = false, version = null;
 
 export function toast(text, kind = '') { const t = document.getElementById('toast'); t.textContent = text; t.className = `on ${kind}`; clearTimeout(toast.t); toast.t = setTimeout(() => { t.className = kind; }, 2200); }
 async function post(url, data) {
@@ -20,7 +20,7 @@ function connect() {
   es?.close(); last = Date.now();
   es = new EventSource('/api/events?token=' + encodeURIComponent(mem.token));
   es.addEventListener('hi', () => { last = Date.now(); });
-  es.onmessage = (e) => { last = Date.now(); document.getElementById('offline').hidden = true; const v = JSON.parse(e.data); if (v.gone) return gone(v.kicked); rejoined = false; view = v; view.at = performance.now(); render(); };
+  es.onmessage = (e) => { last = Date.now(); document.getElementById('offline').hidden = true; const v = JSON.parse(e.data); if (v.gone) return gone(v.kicked); rejoined = false; version ??= v.version; if (v.version !== version && v.stage === 'lobby') return location.reload(); view = v; view.at = performance.now(); render(); };
   es.onerror = () => { document.getElementById('offline').hidden = false; };
 }
 // Phones freeze pages in the background: check the line when they come back.
