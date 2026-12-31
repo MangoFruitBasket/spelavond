@@ -56,7 +56,7 @@ try {
   if (s && Date.now() - s.at < 6 * 3600e3) {
     for (const p of s.players) { players.set(p.token, { ...p, streams: new Set() }); nextId = Math.max(nextId, p.id + 1); }
     hostId = s.hostId; if (games.has(s.picked)) picked = s.picked;
-    for (const g of games.values()) for (const x of g.settings || []) { const v = s.settings?.[g.id]?.[x.id]; if (x.type === 'number' ? v >= x.min && v <= x.max : x.options.some((o) => o.v === v)) settings[g.id][x.id] = v; }
+    for (const g of games.values()) for (const x of g.settings || []) { const v = s.settings?.[g.id]?.[x.id]; if (x.type === 'number' ? v >= x.min && v <= x.max : x.type === 'text' ? typeof v === 'string' : x.options.some((o) => o.v === v)) settings[g.id][x.id] = v; }
   }
 } catch {}
 let saved = '';
@@ -77,7 +77,7 @@ function viewFor(p) {
     players: list().map((x) => ({ id: x.id, name: x.name, on: online(x), host: x.id === hostId })),
     stage, picked, max: MAX_PLAYERS, version: VERSION, code: CODE, hasHostCode: !!hostCode, gameNo,
     games: [...games.values()].map((g) => ({ id: g.id, name: g.name, desc: g.desc, min: g.min, max: g.max, color: g.color, settings: g.settings || [], ...(p.id === hostId && stage === 'lobby' && g.media && { media: g.media.map((x) => ({ ...x, file: mediaFor(x.id) })) }) })),
-    settings: picked ? settings[picked] : null,
+    settings: picked && p.id === hostId && stage === 'lobby' ? settings[picked] : null, // only the host: it can hold secret words
     game: stage === 'game' ? current.view(p) : null,
   };
 }
@@ -138,13 +138,16 @@ const actions = {
     const s = games.get(picked).settings?.find((x) => x.id === m.id);
     if (!s) return;
     if (s.type === 'number') { const v = Math.round(Number(m.value)); if (v >= s.min && v <= s.max) settings[picked][s.id] = v; }
+    else if (s.type === 'text') settings[picked][s.id] = String(m.value ?? '').slice(0, s.max);
     else if (s.options.some((o) => o.v === m.value)) settings[picked][s.id] = m.value;
   },
   start(p) {
     if (p.id !== hostId || stage !== 'lobby' || !picked) return;
     const g = games.get(picked), n = list().filter(online).length;
     if (n < g.min) return { error: `Je hebt minstens ${g.min} spelers nodig` };
+    const no = g.check?.(settings[picked]); if (no) return { error: no };
     current = g.create({
+      everyone: () => list().map((x) => ({ id: x.id, name: x.name })), // also phones that are locked or offline
       players: () => list().filter(online).map((x) => ({ id: x.id, name: x.name })),
       isOnline: (id) => list().some((x) => x.id === id && online(x)),
       nameOf: (id) => list().find((x) => x.id === id)?.name ?? '?',

@@ -58,6 +58,34 @@ try {
     await until(() => H.v.game.phase === 'end', 2000, 'end'); ok(H.v.game.wins === 3 && H.v.game.awards.length, 'result'); await H.act('stop'); await nap(30); ok(H.v.stage === 'lobby', 'lobby');
     for (const b of bots) { await b.act('leave'); b.quit(); } console.log(`Full game ok with ${n} players, defuser ${defuser}`); await nap(50);
   }
+  // De Bedrieger
+  for (const n of [3, 4, 6, 9, 15]) {
+    const bots = []; for (let i = 0; i < n; i++) bots.push(await new Bot('Robot ' + (i + 1)).join());
+    const H = bots[0], G = (b) => b.v.game, imps = () => bots.filter((b) => G(b).card?.imp), at = (p, w = p) => until(() => bots.every((b) => G(b)?.phase === p), 3000, `${w} with ${n}`);
+    const all = async (f) => { for (const b of [...bots]) { await b.g(f(b)); } }, talk = async () => { await all(() => ({ do: 'ready' })); await at('talk'); for (let k = 0; k < 60 && G(H).phase === 'talk'; k++) { const t = G(H).turn, b = bots.find((x) => G(x).mine); ok(b, 'someone has the turn'); await b.g({ do: 'said', turn: t }); await until(() => bots.every((x) => G(x).phase === 'vote' || G(x).turn === t + 1), 2000, 'next turn'); } await at('vote'); };
+    await H.act('pick', { game: 'bedrieger' }); await H.act('set', { id: 'rounds', value: 5 }); await H.act('set', { id: 'show', value: 'ja' });
+    if (n === 4) { await H.act('set', { id: 'theme', value: 'eigen' }); ok((await H.act('start')).error, 'own words needed'); await H.act('set', { id: 'words', value: 'geheimpje, tante Truus\nfietsenrek' }); await nap(30); ok(!JSON.stringify(bots[1].v).includes('geheimpje'), 'own words stay with the host'); } else await H.act('set', { id: 'theme', value: 'mix' });
+    await H.act('start'); await at('role'); const words = new Set();
+    for (let round = 1; round <= 5; round++) {
+      await until(() => bots.every((b) => G(b).phase === 'role' && G(b).round === round), 3000, 'round');
+      const I = imps(), word = G(bots.find((b) => !I.includes(b))).card.word; ok(I.length === (n >= 9 ? 2 : 1), 'number of impostors'); ok(I.every((b) => !JSON.stringify(b.v).includes(`"${word}"`)), 'word leaked'); ok(bots.every((b) => I.includes(b) || G(b).card.word === word), 'same word'); if (n !== 4) { ok(!words.has(word), 'no repeats'); words.add(word); }
+      await talk(); const good = bots.filter((b) => !I.includes(b)), other = (b, l) => l.find((x) => x !== b).v.me.id;
+      ok((await H.g({ do: 'vote', id: H.v.me.id })).error, 'not for yourself');
+      if (round === 1 || round === 2 || round === 5) { await all((b) => ({ do: 'vote', id: b === I[0] ? other(b, good) : I[0].v.me.id })); await at('guess'); ok(!JSON.stringify(I[0].v).includes(`"${word}"`), 'word leaked before the guess'); await I[0].g({ do: 'guess', text: round === 1 ? 'De ' + word.toUpperCase() : 'xqz' }); await at('result'); ok(G(H).result.group === (round !== 1), 'guess decides'); if (round === 5) { await H.g({ do: 'allow' }); await nap(30); ok(!G(H).result.group && G(I[0]).result.mine === 3 && G(good[0]).result.mine === 1, 'guess allowed after all'); } }
+      if (round === 3) { await all((b) => ({ do: 'vote', id: other(b, b === good[0] ? good.slice(1).concat(I) : [good[0]]) })); await at('result'); ok(!G(H).result.group && G(I[0]).result.mine === 3, 'innocent accused'); }
+      if (round === 4) { const a = bots[0], b = bots[1]; await a.g({ do: 'vote', id: b.v.me.id }); await b.g({ do: 'vote', id: a.v.me.id }); await H.g({ do: 'count' }); await until(() => G(H).again, 2000, 'second vote'); await a.g({ do: 'vote', id: b.v.me.id }); await b.g({ do: 'vote', id: a.v.me.id }); await H.g({ do: 'count' }); await at('result'); ok(G(H).result.why === 'gelijk', 'tie twice'); }
+      await H.g({ do: 'next' });
+    }
+    await at('end'); ok(G(H).ranks[0].n > 0, 'scores'); await H.act('restart'); await at('role', 'restart');
+    if (n >= 6) { // leaving halfway: turns still add up, a missing impostor gives a new word
+      await all(() => ({ do: 'ready' })); await at('talk'); const sp = () => bots.find((b) => G(b).mine); await sp().g({ do: 'said', turn: 0 }); await nap(40);
+      const s = sp(), x = bots.find((b) => b !== H && b !== s && !G(b).card.imp); await x.act('leave'); x.quit(); bots.splice(bots.indexOf(x), 1); await nap(40); ok(G(H).phase === 'talk' && sp() === s && G(H).order.length === n - 1, 'same speaker goes on');
+      const said = []; for (let k = 0; k < 60 && G(H).phase === 'talk'; k++) { said.push(sp()); await sp().g({ do: 'said', turn: G(H).turn }); await nap(25); } ok(new Set(said).size >= n - 2, 'everyone still gets a turn'); await at('vote');
+      const y = imps().find((b) => b !== H); if (y) { await y.act('leave'); y.quit(); bots.splice(bots.indexOf(y), 1); await at('role', 'new word'); ok(imps().length >= 1, 'new impostor'); }
+      const z = bots.at(-1); z.quit(); await nap(50); for (const b of bots) if (b !== z) await b.g({ do: 'ready' }); ok(G(H).phase === 'role', 'waits for a locked phone'); await H.g({ do: 'go' }); bots.pop(); await nap(40); ok(['talk', 'role'].includes(G(H).phase), 'goes on without it'); await H.act('kick', { id: H.v.players.find((p) => p.name === z.name).id });
+    }
+    await H.act('stop'); for (const b of bots) { await b.act('leave'); b.quit(); } console.log(`De Bedrieger ok with ${n} players`); await nap(350);
+  }
   { // from outside: only with the party code
     const out = (d, ip = '1.2.3.4') => fetch(B + '/api/join', { method: 'POST', headers: { 'X-Forwarded-For': ip }, body: JSON.stringify(d) }).then((r) => r.json());
     ok((await out({ name: 'Vreemde' })).needCode, 'code asked'); ok((await out({ name: 'Vreemde', code: 'FOUT' })).needCode, 'wrong code refused');

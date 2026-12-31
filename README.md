@@ -88,3 +88,7 @@ The host can set a fixed code in the lobby ("Mijn spelleiderscode instellen"). A
 ## Own photos and videos
 
 The host picks a game and adds them from a phone under "Eigen foto of video". They are kept in `media/` on the server, never on GitHub. A game lists its places in `media: [{ id, label }]`.
+
+## De Bedrieger
+
+Impostor game, 3 to 15 players: everyone gets the secret word except the impostor. Add words in `games/bedrieger/words.js`, or let the host type their own list in the settings.
