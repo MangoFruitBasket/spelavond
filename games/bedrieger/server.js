@@ -43,7 +43,7 @@ export default {
       const id = S.theme === 'mix' ? r.pick(Object.keys(THEMES)) : S.theme, t = id === 'eigen' ? { name: 'Eigen woorden', words: own(S.words) } : THEMES[id];
       const done = used.get(id) || new Set(); used.set(id, done);
       let left = t.words.filter((x) => !done.has(x)); if (!left.length) { t.words.forEach((x) => done.delete(x)); left = t.words.filter((x) => t.words.length < 2 || x !== word); }
-      word = r.pick(left); done.add(word); theme = t.name; pool = t.words;
+      word = r.pick(left); done.add(word); theme = t.sub?.[word] || t.name; pool = t.words;
     }
     function begin(n, without = []) {
       // Phones that are only locked still take part: people put them down while talking
