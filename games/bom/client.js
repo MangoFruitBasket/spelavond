@@ -23,7 +23,7 @@ export function stage(good, m) {
   if (m) {
     const s = el('<div class="stage media"></div>');
     if (!m.video) { s.append(el(`<img src="${esc(m.url)}" alt="">`)); return s; }
-    const v = el(`<video src="${esc(m.url)}" playsinline preload="auto"></video>`); s.append(v);
+    const v = el(`<video src="${esc(m.url)}" playsinline loop preload="auto"></video>`); s.append(v);
     v.onerror = () => s.replaceWith(stage(good, null));
     setTimeout(() => v.play().catch(() => { v.muted = true; v.play().catch(() => { v.controls = true; }); }), 0);
     return s;

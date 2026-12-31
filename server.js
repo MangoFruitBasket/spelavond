@@ -101,7 +101,7 @@ function mediaFor(prefix) {
   return null;
 }
 // The host's own photos and videos, sent from a phone to your own media folder. The random part keeps the address unguessable.
-const KINDS = { 'image/jpeg': 'jpg', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' }, MAX_MEDIA = 300e6;
+const KINDS = { 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' }, MAX_MEDIA = 300e6;
 const slotOf = (id) => [...games.values()].flatMap((g) => g.media || []).find((x) => x.id === id);
 const clearSlot = (id, keep) => { for (const f of fs.readdirSync(MEDIA[0])) if (f.toLowerCase().startsWith(id + '.') && f !== keep) fs.rmSync(path.join(MEDIA[0], f), { force: true }); };
 async function upload(req, res, url) {

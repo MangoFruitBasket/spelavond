@@ -85,6 +85,12 @@ async function preview(slot) {
   closePreview = () => { closePreview = null; c.leave?.(); box.remove(); document.body.style.overflow = ''; document.documentElement.removeAttribute('style'); scrollTo(0, y); }; x.onclick = () => closePreview?.();
   const v = m.preview(slot, file); if (v.media) c.update(v, { me: { id: view.me.id, host: true }, players: [] });
 }
+// Some GIFs play only once: set them to repeat for ever
+async function loopGif(f) {
+  const b = new Uint8Array(await f.arrayBuffer()), tag = [0x21, 0xFF, 0x0B, ...new TextEncoder().encode('NETSCAPE2.0')], at = 13 + (b[10] & 128 ? 3 << ((b[10] & 7) + 1) : 0);
+  for (let i = at; i < Math.min(b.length - 19, at + 5000); i++) if (tag.every((x, k) => b[i + k] === x)) { b[i + 16] = b[i + 17] = 0; return new Blob([b], { type: f.type }); }
+  return new Blob([b.slice(0, at), new Uint8Array([...tag, 3, 1, 0, 0, 0]), b.slice(at)], { type: f.type });
+}
 // Photos are made smaller first (that also drops the location stored in them); videos go as they are
 function sendMedia(slot) {
   const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*,video/*'; i.hidden = true; document.body.append(i);
@@ -92,7 +98,8 @@ function sendMedia(slot) {
   i.onchange = async () => {
     let f = i.files[0]; i.remove(); if (!f) return;
     try {
-      if (f.type.startsWith('image/')) { const b = await createImageBitmap(f), k = Math.min(1, 1600 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); f = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.88)); }
+      if (f.type === 'image/gif') f = await loopGif(f);
+      else if (f.type.startsWith('image/') && f.type !== 'image/webp') { const b = await createImageBitmap(f), k = Math.min(1, 1600 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); f = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.88)); }
     } catch { return toast('Deze foto kan niet, probeer een andere', 'bad'); }
     const x = new XMLHttpRequest(); x.open('POST', `/api/media?slot=${slot}&token=${encodeURIComponent(mem.token)}`); x.setRequestHeader('Content-Type', f.type);
     x.upload.onprogress = (e) => toast(`Versturen… ${Math.round(e.loaded / e.total * 100)}%`);
