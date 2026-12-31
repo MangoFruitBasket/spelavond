@@ -5,7 +5,7 @@ const FAST = process.env.FAST ? 20 : 1, SUSPENSE = 3500 / FAST;
 export const own = (s) => [...new Map(String(s || '').split(/[\n,;]+/).map((x) => x.replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, 40)).filter(Boolean).map((x) => [x.toLowerCase(), x])).values()].slice(0, 200);
 
 // A typed guess: capitals, accents, an article, a plural or one typo do not matter
-const plain = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^\s*(de|het|een|t)\s+/, '').replace(/[^\p{L}\p{N}]/gu, '');
+const plain = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^\s*((de|het|een|t)\s+)+/, '').replace(/[^\p{L}\p{N}]/gu, '');
 function oneOff(a, b) {
   if (Math.abs(a.length - b.length) > 1) return false;
   let i = 0; while (i < a.length && a[i] === b[i]) i++;
@@ -14,6 +14,8 @@ function oneOff(a, b) {
 export function same(guess, word, others = []) {
   const g = plain(guess), w = plain(word); if (!g) return false;
   if (g === w) return true;
+  // A surname is enough: "Verstappen", "van Duin"
+  const parts = String(word).split(' '); if (g.length > 3 && /^\p{Lu}/u.test(parts.at(-1)) && parts.some((_, i) => plain(parts.slice(i).join(' ')) === g)) return true;
   if (others.some((o) => plain(o) === g)) return false; // clearly another word
   return [`${w}en`, `${w}s`].includes(g) || [`${g}en`, `${g}s`].includes(w) || (w.length >= 5 && oneOff(g, w));
 }
