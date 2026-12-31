@@ -48,6 +48,39 @@ const FINGER = '<svg viewBox="0 0 60 60" fill="none" stroke="currentColor" strok
 
 const LAST = `<svg class="last" viewBox="0 0 342 96" fill="none" aria-hidden="true"><path d="M20 48C110 8 232 88 322 48" stroke="#F0503C" stroke-width="20"/><rect y="22" width="40" height="52" rx="10" fill="#8D97B8"/><rect x="302" y="22" width="40" height="52" rx="10" fill="#8D97B8"/><g stroke="#F3F1E7" stroke-width="9" stroke-linecap="round"><path d="M154 6L186 66M188 6L156 66"/><circle cx="150" cy="78" r="11"/><circle cx="192" cy="78" r="11"/></g></svg>`;
 
+// Fireworks over the whole screen: a big show first, then one now and then. Stops by itself when the screen is gone.
+function fireworks(root) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const c = el('<canvas class="vuurwerk" aria-hidden="true"></canvas>'), g = c.getContext('2d'), k = Math.min(2, devicePixelRatio || 1), t0 = performance.now(); root.append(c);
+  let rockets = [], sparks = [], next = t0 + 700, last = t0;
+  const frame = (t) => {
+    if (!c.isConnected) return; requestAnimationFrame(frame);
+    const W = innerWidth, H = innerHeight, d = Math.min(0.05, (t - last) / 1000), show = t - t0 < 12000; last = t;
+    if (c.width !== Math.round(W * k) || c.height !== Math.round(H * k)) { c.width = Math.round(W * k); c.height = Math.round(H * k); }
+    if (t >= next) { next = t + (show ? 260 + Math.random() * 420 : 1800 + Math.random() * 1500); rockets.push({ x: W * (0.1 + Math.random() * 0.8), y: H, to: H * (0.06 + Math.random() * 0.5), col: CONF[Math.floor(Math.random() * CONF.length)] }); }
+    g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H); g.lineCap = 'round';
+    rockets = rockets.filter((r) => {
+      r.y -= H * 1.1 * d; g.strokeStyle = '#FFE9B0'; g.lineWidth = 3; g.beginPath(); g.moveTo(r.x, r.y); g.lineTo(r.x, r.y + 18); g.stroke();
+      if (r.y > r.to) return true;
+      const n = 34, big = 120 + Math.random() * 130; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283, s = big * (i % 2 ? 1 : 0.6); sparks.push({ x: r.x, y: r.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, col: i % 2 ? r.col : '#FFF3D0' }); }
+      if (show && !v0(root)) tone(150 + Math.random() * 60, 45, 0, 0.3, 'sawtooth', 0.08); return false;
+    });
+    sparks = sparks.filter((p) => {
+      p.life -= d * 0.85; if (p.life <= 0) return false; p.vx *= 1 - 1.3 * d; p.vy = p.vy * (1 - 1.3 * d) + 90 * d; p.x += p.vx * d; p.y += p.vy * d;
+      g.globalAlpha = Math.min(1, p.life * 1.6); g.strokeStyle = p.col; g.lineWidth = 3.5; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * 0.07, p.y - p.vy * 0.07); g.stroke(); return true;
+    });
+    g.globalAlpha = 1;
+  };
+  requestAnimationFrame(frame);
+}
+const v0 = (root) => root.querySelector('video'); // your own video has its own sound
+// What the host sees when trying out a photo or video: the real end screens with made-up results
+export function preview(slot, media) {
+  const names = ['Oma', 'Tim', 'Lisa'], v = { round: 1, rounds: 4, wins: 1, left: 83000, mistakes: 1, done: 5, total: 6, why: 'tijd', inTeam: true, media, awards: [] };
+  if (slot === 'bom-uit') return { ...v, phase: 'open', media: { open: media } };
+  if (slot === 'bom-boem') return { ...v, phase: 'fail', media: { dicht: media } };
+  return { ...v, phase: 'end', round: 4, wins: 4, media: { alles: media }, awards: [['Snelste ontmantelaar', names[0], '12 seconden'], ['Meeste onderdelen', names[1], '9 uitgezet'], ['Brokkenpiloot', names[2], '4 fouten']] };
+}
 export function start(app, api) {
   let v = null, all = null, at = 0, phase = '', pieceKey = null, clueKey = null, stopPiece = null, evN = null, lockT, holdOn = false, redraw = null;
   const leftNow = () => Math.max(0, v.left - (v.phase === 'play' ? performance.now() - at : 0));
@@ -175,7 +208,10 @@ ${v.cutter ? `<section><h2><i style="background:#5FD69A">!</i>${v.cutter.me ? 'J
     end() {
       plain();
       app.innerHTML = `<main class="screen center"><h1>${v.wins >= v.rounds ? 'Alle bommen onschadelijk!' : v.wins ? `${v.wins} van de ${v.rounds} bommen onschadelijk` : 'De bom heeft gewonnen'}</h1><div class="slot" style="width:100%"></div><div class="awards">${v.awards.map(([a, n, s]) => `<div class="award"><div><span>${a}</span><b>${esc(n)}</b></div><span>${esc(s)}</span></div>`).join('')}</div>${host() ? '<button class="b1" data-do="stop">Terug naar de spellen</button>' : wait('De spelleider kiest zo het volgende spel.')}</main>`; bindDo();
-      if (v.wins >= v.rounds && v.media.alles) $('.slot').append(stage(true, v.media.alles));
+      if (v.wins >= v.rounds) {
+        const s = stage(true, v.media.alles); s.classList.add('feest'); $('.slot').append(s); fireworks($('main')); buzz([60, 60, 60, 60, 300]);
+        if (!v.media.alles?.video) [0, 4, 7, 12, 7, 12, 16, 19].forEach((n, i) => tone(330 * 2 ** (n / 12), 330 * 2 ** (n / 12), i * 0.16, i === 7 ? 1.1 : 0.35, 'triangle', 0.3));
+      }
     },
   };
   const refit = () => fit(app);

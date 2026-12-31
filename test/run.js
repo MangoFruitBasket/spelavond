@@ -35,17 +35,18 @@ async function solveAll(bots, limit = 99) {
 }
 let code = 0;
 try {
-  for (const n of [2, 3, 4, 5, 7, 8, 11, 15]) {
+  for (const [n, defuser] of [[2, 'aan'], [3, 'aan'], [4, 'uit'], [3, 'uit'], [5, 'aan'], [5, 'uit'], [7, 'aan'], [8, 'aan'], [11, 'aan'], [15, 'uit'], [15, 'aan']]) {
+    const D = defuser === 'aan' ? n % 2 : 0;
     const bots = []; for (let i = 0; i < n; i++) bots.push(await new Bot('Robot ' + (i + 1)).join());
     const H = bots[0]; ok(H.v.me.host, 'first is host'); if (n === 15) ok((await post('/api/join', { name: 'Te veel' })).error, 'max 15');
     ok((await bots[1].act('pick', { game: 'bom' })) && H.v.picked === null, 'only host picks');
-    await H.act('pick', { game: 'bom' }); await H.act('set', { id: 'rounds', value: 3 }); await H.act('start');
+    await H.act('pick', { game: 'bom' }); await H.act('set', { id: 'rounds', value: 3 }); await H.act('set', { id: 'defuser', value: defuser }); await H.act('start');
     await until(() => bots.every((b) => b.v.game?.phase === 'read'), 3000, 'instructions'); for (const b of bots.slice(1)) await b.g({ do: 'ready' }); await nap(150); ok(H.v.game.phase === 'read' && H.v.game.ready.filter((x) => x.ok).length === n - 1, 'waits for everyone'); await H.g({ do: 'ready' });
     let seen = new Set();
     for (let round = 1; round <= 3; round++) {
       await until(() => bots.every((b) => b.v.game?.phase === 'play' && b.v.game.round === round && (b.v.game.piece || b.v.game.bomb)), 9000, `play ${n}/${round}`);
       let crew = bots.filter((b) => b.v.game.piece); const cut = bots.filter((b) => b.v.game.bomb), w = crew.length;
-      ok(cut.length === n % 2 && w === n - (n % 2), 'a defuser only with an odd number'); if (cut[0]) { ok(n < 5 || !seen.has(cut[0]), 'someone else defuses each time'); seen.add(cut[0]); ok(!JSON.stringify(cut[0].v.game).includes('right'), 'wire leaked'); ok((await cut[0].g({ do: 'cut', key: cut[0].v.game.bomb.parts[0].key, wire: 'rood' })).late, 'wires locked until solved'); }
+      ok(cut.length === D && w === n - D, 'a defuser only with an odd number'); if (cut[0]) { ok(n < 5 || !seen.has(cut[0]), 'someone else defuses each time'); seen.add(cut[0]); ok(!JSON.stringify(cut[0].v.game).includes('right'), 'wire leaked'); ok((await cut[0].g({ do: 'cut', key: cut[0].v.game.bomb.parts[0].key, wire: 'rood' })).late, 'wires locked until solved'); }
       ok(!bots.some((b) => /"(answer|right)"/.test(JSON.stringify(b.v.game))), 'answer leaked'); ok(new Set(crew.map((b) => b.v.game.piece.code.light + b.v.game.piece.code.sign)).size === w, 'code names unique'); ok(new Set(crew.map((b) => b.v.game.piece.id)).size === w, 'puzzles unique');
       { const S = crew[0], next = (b) => crew.find((x) => x.v.game.clue.key === b.v.game.piece.key); let b = S, k = 0; do { b = next(b); k++; } while (b && b !== S && k < 99); ok(k === w, `helping goes round everyone (${k} of ${w})`); }
       if (round === 2) { const m = H.v.game.maxM; for (let i = 0; i < m; i++) { const b = crew[i % w]; if (i >= w) await nap(330); const r = await b.g({ do: 'answer', key: b.v.game.piece.key, value: 'fout' }); ok(r.good === false, 'wrong counted'); if (i === 0) ok((await b.g({ do: 'answer', key: b.v.game.piece.key, value: 'fout' })).wait, 'locked'); await nap(5); } await until(() => H.v.game.phase === 'fail', 3000, 'fail'); await H.g({ do: 'retry' }); await until(() => H.v.game.phase === 'play' && H.v.game.mistakes === 0, 9000, 'retry'); await nap(50); }
@@ -55,7 +56,7 @@ try {
     }
     await bots[1].act('takeover'); await nap(30); ok(bots[1].v.me.host && !H.v.me.host, 'anyone can take over'); ok(!(await H.act('stop')).gone && H.v.stage === 'game', 'old host can no longer stop'); await H.act('takeover'); await nap(30);
     await until(() => H.v.game.phase === 'end', 2000, 'end'); ok(H.v.game.wins === 3 && H.v.game.awards.length, 'result'); await H.act('stop'); await nap(30); ok(H.v.stage === 'lobby', 'lobby');
-    for (const b of bots) { await b.act('leave'); b.quit(); } console.log(`Full game ok with ${n} players`); await nap(50);
+    for (const b of bots) { await b.act('leave'); b.quit(); } console.log(`Full game ok with ${n} players, defuser ${defuser}`); await nap(50);
   }
   { // from outside: only with the party code
     const out = (d, ip = '1.2.3.4') => fetch(B + '/api/join', { method: 'POST', headers: { 'X-Forwarded-For': ip }, body: JSON.stringify(d) }).then((r) => r.json());

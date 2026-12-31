@@ -24,6 +24,7 @@ export default {
     { id: 'level', label: 'Moeilijkheid', def: 'up', options: [{ v: 'up', label: 'Loopt op' }, { v: '1', label: 'Makkelijk' }, { v: '2', label: 'Normaal' }, { v: '3', label: 'Moeilijk' }] },
     { id: 'time', label: 'Tijd per ronde', def: 'auto', options: [{ v: 'auto', label: 'Auto' }, { v: '3', label: '3 min' }, { v: '5', label: '5 min' }, { v: '8', label: '8 min' }] },
     { id: 'mistakes', label: 'Fouten toegestaan', def: 'auto', options: [{ v: 'auto', label: 'Auto' }, { v: '3', label: '3' }, { v: '6', label: '6' }, { v: '99', label: 'Onbeperkt' }] },
+    { id: 'defuser', label: 'Ontmantelaar bij een oneven aantal', def: 'aan', options: [{ v: 'aan', label: 'Aan' }, { v: 'uit', label: 'Uit' }] },
   ],
   puzzles: () => [...puzzles].map(([id, z]) => ({ id, title: z.title })),
 
@@ -48,7 +49,7 @@ export default {
       round = n; team = now.map((p) => p.id); pieces = []; mistakes = 0; why = ''; holding.clear(); holdSince = 0; locks.clear();
       level = S.level === 'up' ? (S.rounds < 2 ? 2 : 1 + Math.round(2 * (round - 1) / (S.rounds - 1))) : Number(S.level);
       const N = team.length; cutter = null; table = [];
-      if (N % 2) { const least = Math.min(...team.map((id) => turns.get(id) || 0)); cutter = r.pick(team.filter((id) => (turns.get(id) || 0) === least)); }
+      if (N % 2 && S.defuser !== 'uit') { const least = Math.min(...team.map((id) => turns.get(id) || 0)); cutter = r.pick(team.filter((id) => (turns.get(id) || 0) === least)); }
       const crew = team.filter((id) => id !== cutter), W = crew.length, layers = W === 2 ? 3 : W <= 4 ? 2 : 1, codes = makeCodes(r, W * layers, level);
       // The defuser's table: which number means which wire
       const cols = r.some(Object.keys(WIRES), level === 3 ? 4 : 3), nums = r.shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]);

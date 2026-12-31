@@ -66,13 +66,24 @@ function setup(g) {
   $('.sets').innerHTML = g.settings.map((s) => `<div class="set"><span>${esc(s.label)}</span>${s.type === 'number' ? `<div class="numb"><button class="b2" data-s="${s.id}" data-n="${view.settings[s.id] - 1}" aria-label="Minder">−</button><b>${view.settings[s.id]}</b><button class="b2" data-s="${s.id}" data-n="${view.settings[s.id] + 1}" aria-label="Meer">+</button></div>` : `<div class="seg">${s.options.map((o) => `<button data-s="${s.id}" data-v="${o.v}" class="${view.settings[s.id] === o.v ? 'on' : ''}" aria-pressed="${view.settings[s.id] === o.v}">${esc(o.label)}</button>`).join('')}</div>`}</div>`).join('');
   $('.sets').querySelectorAll('[data-s]').forEach((b) => { b.onclick = () => act('set', { id: b.dataset.s, value: b.dataset.v ?? +b.dataset.n }); });
   if (g.media) {
-    $('.meds').innerHTML = g.media.map((x) => `<div class="med">${x.file ? (x.file.video ? `<video src="${x.file.url}#t=0.1" muted playsinline preload="metadata"></video>` : `<img src="${x.file.url}" alt="">`) : '<i></i>'}<span>${esc(x.label)}</span><button class="b2" data-up="${x.id}">${x.file ? 'Wijzig' : 'Kies'}</button>${x.file ? `<button class="link" data-un="${x.id}">Weg</button>` : ''}</div>`).join('');
+    $('.meds').innerHTML = g.media.map((x) => `<div class="med">${x.file ? (x.file.video ? `<video src="${x.file.url}#t=0.1" muted playsinline preload="metadata"></video>` : `<img src="${x.file.url}" alt="">`) : '<i></i>'}<div><span>${esc(x.label)}</span><p><button class="link" data-pre="${x.id}">Bekijk</button><button class="b2" data-up="${x.id}">${x.file ? 'Wijzig' : 'Kies'}</button>${x.file ? `<button class="link" data-un="${x.id}">Weg</button>` : ''}</p></div></div>`).join('');
     $('.meds').querySelectorAll('[data-up]').forEach((b) => { b.onclick = () => sendMedia(b.dataset.up); });
+    $('.meds').querySelectorAll('[data-pre]').forEach((b) => { b.onclick = () => preview(b.dataset.pre); });
     $('.meds').querySelectorAll('[data-un]').forEach((b) => { b.onclick = () => { if (confirm('Deze foto of video weghalen?')) act('unmedia', { slot: b.dataset.un }); }; });
   }
   const n = view.players.filter((p) => p.on).length;
   $('.cnt').textContent = `${n} ${n === 1 ? 'speler' : 'spelers'}`; $('.people').innerHTML = people(); bindPeople(app);
   $('.go').disabled = n < g.min; $('.go').textContent = n < g.min ? `Nog ${g.min - n} speler${g.min - n > 1 ? 's' : ''} nodig` : 'Start';
+}
+// Try out an end screen, only on this phone
+let closePreview = null;
+async function preview(slot) {
+  closePreview?.(); const id = view.picked, file = view.games.find((x) => x.id === id)?.media?.find((x) => x.id === slot)?.file, m = await import(`/games/${id}/client.js`), y = scrollY;
+  if (!view || view.stage !== 'lobby') return;
+  const box = document.createElement('div'), inner = document.createElement('div'), x = document.createElement('button'), nop = () => {}; box.className = 'prev'; x.className = 'b2'; x.textContent = 'Sluiten'; box.append(inner, x); document.body.append(box); document.body.style.overflow = 'hidden';
+  const c = m.start(inner, { ...api, send: () => closePreview?.(), act: () => closePreview?.(), hostMenu: nop });
+  closePreview = () => { closePreview = null; c.leave?.(); box.remove(); document.body.style.overflow = ''; document.documentElement.removeAttribute('style'); scrollTo(0, y); }; x.onclick = () => closePreview?.();
+  const v = m.preview(slot, file); if (v.media) c.update(v, { me: { id: view.me.id, host: true }, players: [] });
 }
 // Photos are made smaller first (that also drops the location stored in them); videos go as they are
 function sendMedia(slot) {
@@ -86,12 +97,13 @@ function sendMedia(slot) {
     const x = new XMLHttpRequest(); x.open('POST', `/api/media?slot=${slot}&token=${encodeURIComponent(mem.token)}`); x.setRequestHeader('Content-Type', f.type);
     x.upload.onprogress = (e) => toast(`Versturen… ${Math.round(e.loaded / e.total * 100)}%`);
     x.onerror = () => toast('Versturen is niet gelukt', 'bad');
-    x.onload = () => { let o = {}; try { o = JSON.parse(x.responseText); } catch {} o.ok ? toast('Opgeslagen') : toast(o.error || 'Versturen is niet gelukt', 'bad'); };
+    x.onload = () => { let o = {}; try { o = JSON.parse(x.responseText); } catch {} if (o.ok) setTimeout(() => preview(slot), 400); o.ok ? toast('Opgeslagen') : toast(o.error || 'Versturen is niet gelukt', 'bad'); };
     x.send(f);
   };
   i.click();
 }
 async function render() {
+  if (view.stage === 'game') closePreview?.();
   if (view.stage !== 'game') { if (clientId) { client?.leave?.(); client = null; clientId = ''; shown = ''; } document.querySelector('dialog')?.remove(); return lobby(); }
   const now = view.picked + '#' + view.gameNo;
   if (clientId !== now) { client?.leave?.(); document.querySelector('dialog')?.remove(); clientId = now; client = null; shown = 'game'; app.innerHTML = ''; const id = clientId, m = await import(`/games/${view.picked}/client.js`); if (clientId !== id || !view) return; client = m.start(app, api); }
