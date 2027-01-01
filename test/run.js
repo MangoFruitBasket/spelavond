@@ -62,7 +62,7 @@ try {
   // Wie van ons?
   for (const n of [3, 6, 15]) {
     const bots = Array.from({ length: n }, (_, i) => new Bot('W' + i)); for (const b of bots) await b.join(); const H = bots[0], game = () => H.v.game; await until(() => H.v?.me.host, 3000, 'host');
-    await H.act('pick', { game: 'wievanons' }); await H.act('set', { id: 'rounds', value: 3 }); await H.act('set', { id: 'open', value: n === 6 ? 'nee' : 'ja' });
+    await H.act('pick', { game: 'wievanons' }); await H.act('set', { id: 'imp', value: 'uit' }); await H.act('set', { id: 'rounds', value: 3 }); await H.act('set', { id: 'open', value: n === 6 ? 'nee' : 'ja' });
     if (n === 3) { await H.act('set', { id: 'theme', value: 'eigen' }); await H.act('set', { id: 'qs', value: 'een' }); ok((await H.act('start')).error, 'needs own questions'); await H.act('set', { id: 'qs', value: 'Wie van ons is een?\nis twee\nis drie\nis vier' }); } else await H.act('set', { id: 'theme', value: 'mix' });
     await H.act('start'); const seen = new Set();
     for (let k = 1; k <= 3; k++) {
@@ -80,6 +80,28 @@ try {
       await bots[5].act('leave'); await until(() => game().phase === 'vote' && game().voters.length === 5, 2000, 'left'); await bots[4].g({ do: 'vote', round: 1, q, id: bots[4].v.me.id }); await until(() => game().phase === 'result', 3000, 'tie'); ok(game().result.won.length === 2, 'tie shows both');
     }
     await H.act('stop'); for (const b of bots) { await b.act('leave'); b.quit(); } console.log(`Wie van ons? ok with ${n} players`); await nap(350);
+  }
+  // Wie van ons? with the imposter
+  for (const n of [3, 5, 15]) {
+    const bots = Array.from({ length: n }, (_, i) => new Bot('I' + i)); for (const b of bots) await b.join(); const H = bots[0], G = (b) => b.v.game, all = (f, w) => until(() => bots.every((b) => G(b) && f(G(b))), 5000, w); await until(() => H.v?.me.host, 3000, 'host');
+    await H.act('pick', { game: 'wievanons' }); for (const [id, value] of [['imp', 'aan'], ['rounds', 3], ['theme', n === 3 ? 'eigen' : 'mix'], ['qs', 'is een\nis twee\nis drie\nis vier']]) await H.act('set', { id, value });
+    await H.act('start');
+    for (let k = 1; k <= 3; k++) {
+      await all((g) => g.phase === 'vote' && g.round === k, 'imposter vote'); const by = new Map(); for (const b of bots) by.set(G(b).q, [...(by.get(G(b).q) || []), b]);
+      const odd = [...by.values()].sort((a, b) => a.length - b.length)[0]; ok(by.size === 2 && odd.length === 1, 'one other question'); const imp = odd[0], own = G(imp).q, rest = bots.filter((b) => b !== imp), q = G(rest[0]).q;
+      ok(!JSON.stringify(G(imp)).includes(q) && !JSON.stringify(G(rest[0])).includes(own), 'nobody can see the other question');
+      for (const b of bots) await b.g({ do: 'vote', round: k, q: G(b).q, id: bots[b === imp ? 0 : 1].v.me.id });
+      await all((g) => g.phase === 'accuse', 'accuse'); ok(bots.every((b) => G(b).q === q && !JSON.stringify(G(b)).includes(own)), 'group question for all, imposter not given away'); ok(G(imp).cands.find((x) => x.me).answer === 'I0', 'answers shown');
+      ok((await imp.g({ do: 'accuse', round: k, id: imp.v.me.id })).error, 'not yourself');
+      const caught = k !== 2; for (const b of bots) await b.g({ do: 'accuse', round: k, id: (b === imp ? rest[0] : caught ? imp : b === rest[0] ? rest[1] : rest[0]).v.me.id });
+      await all((g) => g.phase === 'result', 'unmask'); const x = G(rest[0]).result; ok(x.caught === caught && x.imp === imp.name && x.other === own && x.points === (caught ? 1 : 0) && G(imp).result.points === (caught ? 0 : 2), 'imposter result'); await H.g({ do: 'next', round: k });
+    }
+    await all((g) => g.phase === 'end', 'end'); ok(G(H).titles.length === 3, 'imposter list');
+    if (n === 5) { // the imposter leaves: a new question
+      let t = 0, imp; do { await H.act('restart'); await nap(60); await all((g) => g.phase === 'vote', 'again'); const c = {}; for (const b of bots) c[G(b).q] = (c[G(b).q] || 0) + 1; imp = bots.find((b) => c[G(b).q] === 1); } while (imp === H && t++ < 20);
+      const old = G(H).q; await imp.act('leave'); await until(() => G(H).phase === 'vote' && G(H).q !== old && G(H).voters.length === 4, 2000, 'new question');
+    }
+    await H.act('stop'); for (const b of bots) { await b.act('leave'); b.quit(); } console.log(`Imposter ok with ${n} players`); await nap(350);
   }
   // De Bedrieger
   for (const n of [3, 4, 6, 9, 15]) {

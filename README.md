@@ -96,3 +96,5 @@ Impostor game, 3 to 15 players: everyone gets the secret word except the imposto
 ## Wie van ons?
 
 "Who's most likely to", 3 to 15 players: everyone votes in secret, and a vote for the most chosen person earns 1 point. Add questions in `games/wievanons/questions.js`, or let the host type their own. The theme `pittig` is left out of the mix.
+
+With the imposter on (the default), one player gets a look-alike question from `games/wievanons/pairs.js`. After the answers are shown, everyone votes on who that was: 1 point for a right vote, 2 for an imposter who gets away.
